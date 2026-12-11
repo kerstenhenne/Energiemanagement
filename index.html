@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Energie">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Energiemanagement</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#f2f2f7; --card:#ffffff; --ink:#191919; --ink2:#666666; --line:#e7e7e7; --axis:#c2c2c2;
+  --accent:#1b64be; --accent-ink:#ffffff; --ok:#006c10; --warn-bg:#fff4d6; --warn-ink:#6b4200; --danger:#c62828;
+  --c-self:#f2a600; --c-exp:#00b894; --c-imp:#257de0; --c-hp:#f47230;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b0b0b; --card:#191919; --ink:#efefef; --ink2:#9c9c9c; --line:#303030; --axis:#474747;
+    --accent:#519ced; --accent-ink:#0b0b0b; --ok:#53c556; --warn-bg:#3a2c05; --warn-ink:#ffd27a; --danger:#ff6b6b;
+    --c-self:#d28e05; --c-exp:#00a888; --c-imp:#338ced; --c-hp:#e76624;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+body.lock{overflow:hidden}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 16px 10px}
+header h1{font-size:30px;margin:0;font-weight:700;max-width:640px;margin:0 auto}
+main{padding:0 16px 24px;max-width:640px;margin:0 auto}
+h2{font-size:20px;margin:24px 0 10px}
+h3{font-size:15px;color:var(--ink2);font-weight:600;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.4px}
+p{margin:6px 0}
+.muted{color:var(--ink2)}
+.small{font-size:14px}
+.card{background:var(--card);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 16px;border-radius:12px;border:0;background:var(--bg);color:var(--accent);font-weight:600;text-decoration:none}
+.card .btn{background:var(--bg)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--danger)}
+.btn.block{width:100%;margin-top:10px}
+.btn.link{background:none;min-height:40px;padding:0 4px}
+.btn svg{width:20px;height:20px}
+
+/* Tabs */
+nav.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.tabs button{flex:1;background:none;border:0;padding:8px 0 6px;color:var(--ink2);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button svg{width:26px;height:26px}
+nav.tabs button[aria-selected="true"]{color:var(--accent)}
+
+/* Ablesen */
+.tile .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tile .name{font-weight:600;font-size:19px}
+.tile .meta{color:var(--ink2);font-size:14px}
+.tile .val{font-size:26px;font-weight:600;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.tile .val small{font-size:15px;color:var(--ink2);font-weight:400}
+.tile .when{font-size:14px;color:var(--ink2);margin-bottom:10px}
+.tile .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.done{color:var(--ok);font-size:14px;font-weight:600;white-space:nowrap}
+.open{color:var(--ink2);font-size:14px;white-space:nowrap}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.summary .k{font-size:14px;color:var(--ink2)}
+.summary .v{font-weight:600;font-variant-numeric:tabular-nums}
+.note{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:15px}
+.note .btn{min-height:36px;margin-top:6px;background:transparent;color:inherit;text-decoration:underline;padding:0}
+.list{background:var(--card);border-radius:14px;overflow:hidden}
+.list .day{padding:10px 16px 4px;font-size:14px;color:var(--ink2);font-weight:600;background:var(--bg)}
+.row{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);width:100%;background:var(--card);border-left:0;border-right:0;border-bottom:0;text-align:left}
+.list .day + .row{border-top:0}
+.row .t{color:var(--ink2);font-size:15px;width:46px;font-variant-numeric:tabular-nums}
+.row .n{flex:1}
+.row .v{font-variant-numeric:tabular-nums;font-weight:600}
+.row .s{width:20px;text-align:center;color:var(--ink2)}
+.row .s svg{width:16px;height:16px;vertical-align:-2px}
+.empty{color:var(--ink2);text-align:center;padding:24px 8px}
+
+/* Formulare */
+label.l{display:block;font-size:14px;color:var(--ink2);margin:16px 0 6px}
+input,select{font:inherit;font-size:17px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:48px;-webkit-appearance:none;appearance:none}
+input[type=date],input[type=time]{display:block}
+input.big{font-size:34px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.unit{display:flex;align-items:center;gap:8px}
+.unit span{color:var(--ink2);white-space:nowrap}
+.warnbox{background:var(--warn-bg);color:var(--warn-ink);border-radius:10px;padding:10px 12px;margin-top:14px;font-size:15px}
+.warnbox p{margin:4px 0}
+.ocr{font-size:15px;color:var(--ink2);margin-top:8px;min-height:21px}
+.photo{width:100%;border-radius:10px;display:block;background:#000;margin-top:8px}
+.check{display:flex;align-items:center;gap:10px;margin-top:12px}
+.check input{width:24px;height:24px;min-height:0;-webkit-appearance:checkbox;appearance:auto}
+
+/* Sheet */
+#sheet{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;display:none;-webkit-overflow-scrolling:touch}
+#sheet.on{display:block}
+.sheet-head{position:sticky;top:0;background:var(--bg);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;z-index:2;border-bottom:1px solid var(--line)}
+.sheet-head b{font-size:17px;text-align:center}
+.sheet-head .btn{min-height:44px;background:none;padding:0 8px;justify-self:start}
+.sheet-body{padding:4px 16px 48px;max-width:640px;margin:0 auto}
+
+/* Kamera */
+#cam{position:fixed;inset:0;height:100vh;height:100dvh;background:#000;z-index:50;display:none;overflow:hidden;touch-action:none;color:#fff}
+#cam.on{display:block}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
+#cam .frame{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(88vw,560px);aspect-ratio:3.4/1;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 200vmax rgba(0,0,0,.45);pointer-events:none}
+#cam .frame.roller{aspect-ratio:3/1}
+#cam .ctop{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 16px 14px;text-align:center}
+#cam .ctop b{display:block;font-size:20px}
+#cam .ctop span{display:block;font-size:16px;opacity:.9;margin-top:2px}
+#cam .hint{position:absolute;left:0;right:0;top:calc(44% + min(13vw,82px) + 14px);text-align:center;font-size:15px;opacity:.9;padding:0 20px}
+#cam .cbot{position:absolute;bottom:0;left:0;right:0;padding:16px 28px calc(env(safe-area-inset-bottom) + 22px);display:flex;justify-content:space-between;align-items:center}
+.shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.3)}
+.shutter:active{background:#fff}
+.cbtn{width:58px;height:58px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:15px;font-weight:600}
+.cbtn[hidden]{visibility:hidden;display:block}
+.cbtn.on{background:#fff;color:#000}
+.cclose{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:22px}
+
+/* Auswertung */
+.seg{display:flex;background:var(--line);border-radius:10px;padding:3px;gap:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;border-radius:8px;padding:8px 4px;font-weight:600;color:var(--ink2);min-height:38px}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.pnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pnav b{font-size:19px;text-align:center;flex:1}
+.pnav .btn{width:48px;padding:0;background:var(--card)}
+.pnav .btn:disabled{opacity:.3}
+.cover{font-size:14px;color:var(--ink2);text-align:center;margin:-4px 0 12px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border-radius:12px;padding:10px 12px}
+.kpi .k{font-size:14px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.kpi .v{font-size:22px;font-weight:600}
+.kpi .v small{font-size:14px;color:var(--ink2);font-weight:400}
+.kpi.wide{grid-column:1 / -1}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 11px;font-size:14px;color:var(--ink2);min-height:36px}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--ink2);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.chartwrap{position:relative}
+.chartwrap svg{display:block;width:100%;overflow:visible}
+.chartwrap text{fill:var(--ink2);font-size:11px;font-variant-numeric:tabular-nums}
+.tip{position:absolute;z-index:3;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.18);border-radius:10px;padding:8px 10px;font-size:14px;min-width:170px;pointer-events:auto}
+.tip b{display:block;margin-bottom:4px}
+.tip .r{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.tip .r span:first-child{display:flex;align-items:center;gap:6px}
+.tip .btn{min-height:34px;margin-top:6px;width:100%;font-size:15px}
+details.tbl{margin-top:10px}
+details.tbl summary{color:var(--accent);font-size:15px;font-weight:600;padding:6px 0;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:600}
+.est{color:var(--ink2);font-style:italic}
+
+/* Einstellungen */
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.setrow:first-of-type{border-top:0}
+.setrow .btn{min-height:40px}
+.tariff{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.tariff .a{font-weight:600}
+.tariff .b{font-size:14px;color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 18px;border-radius:22px;font-size:15px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><h1 id="title">Ablesen</h1></header>
+<main id="main"></main>
+
+<nav class="tabs" role="tablist">
+  <button data-act="tab" data-tab="read" role="tab" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h2M11 12h2M15 12h2"/></svg>Ablesen</button>
+  <button data-act="tab" data-tab="stats" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V12M10 20V6M15 20V10M20 20V4"/></svg>Auswertung</button>
+  <button data-act="tab" data-tab="settings" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Einstellungen</button>
+</nav>
+
+<div id="sheet" role="dialog" aria-modal="true"></div>
+
+<div id="cam" role="dialog" aria-modal="true" aria-label="Kamera">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="frame" id="camFrame"></div>
+  <div class="ctop"><b id="camTitle"></b><span id="camSub"></span></div>
+  <button class="cclose" data-act="camClose" aria-label="Schließen">✕</button>
+  <div class="hint" id="camHint">Ziffern in den Rahmen bringen</div>
+  <div class="cbot">
+    <button class="cbtn" id="camTorch" data-act="camTorch" hidden>Licht</button>
+    <button class="shutter" data-act="camShot" aria-label="Foto aufnehmen"></button>
+    <button class="cbtn" id="camZoom" data-act="camZoom">1×</button>
+  </div>
+</div>
+
+<input type="file" id="fileCam" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="fileAny" class="hidden">
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* ================= Grundlagen ================= */
+const VERSION = '1.0';
+const DAY = 864e5;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const NFC = {};
+const nf = d => NFC[d] || (NFC[d] = new Intl.NumberFormat('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d}));
+const fmt = (v, d = 1) => (v == null || !isFinite(v)) ? '–' : nf(d).format(v);
+const fmtKwh = v => v == null ? '–' : fmt(v, Math.abs(v) >= 1000 ? 0 : 1);
+const fmtEur = v => v == null ? '–' : fmt(v, 2) + ' €';
+const fmtPct = v => v == null || !isFinite(v) ? '–' : fmt(v * 100, 0) + ' %';
+const pad = n => String(n).padStart(2, '0');
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const tkey = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayStart = (y, m, d) => new Date(y, m, d).getTime();
+const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MSHORT = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+const WD = ['So.','Mo.','Di.','Mi.','Do.','Fr.','Sa.'];
+const fmtD = ts => { const d = new Date(ts); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+const fmtDT = ts => `${fmtD(ts)}, ${tkey(new Date(ts))} Uhr`;
+function rel(ts) {
+  const now = Date.now(), diff = now - ts, d = new Date(ts);
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  if (diff < 60e3) return 'gerade eben';
+  if (diff < 3600e3) return `vor ${Math.round(diff / 60e3)} Min.`;
+  if (ts >= today0.getTime()) return `heute, ${tkey(d)} Uhr`;
+  if (ts >= today0.getTime() - DAY) return `gestern, ${tkey(d)} Uhr`;
+  return fmtDT(ts);
+}
+function parseNum(s) {
+  if (s == null) return null;
+  s = String(s).trim().replace(/[\s  ']/g, '');
+  if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
+  if (!/^-?\d*\.?\d+$/.test(s)) return null;
+  const v = parseFloat(s);
+  return isFinite(v) ? v : null;
+}
+const icoCam = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const icoPen = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+const icoImp = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>';
+
+/* ================= Zählwerke ================= */
+const REGS = [
+  {id:'imp', meter:'grid', name:'Netzbezug',   obis:'1.8.1', dec:3, kind:'lcd',    hint:'Warte, bis 1.8.1 im Display steht'},
+  {id:'exp', meter:'grid', name:'Einspeisung', obis:'2.8.1', dec:3, kind:'lcd',    hint:'Warte, bis 2.8.1 im Display steht'},
+  {id:'pv',  meter:'pv',   name:'PV-Erzeugung',obis:'8.2.1', dec:3, kind:'lcd',    hint:'Zählwerk 8.2.1 (Gesamtertrag)'},
+  {id:'hp',  meter:'hp',   name:'Wärmepumpe',  obis:'',      dec:1, kind:'roller', hint:'Rollenzählwerk, alle Rollen inkl. Nachkommastelle'},
+];
+const REG = Object.fromEntries(REGS.map(r => [r.id, r]));
+const METERS = {grid:'Zweirichtungszähler (Bezug/Einspeisung)', pv:'PV-Erzeugungszähler', hp:'Wärmepumpenzähler'};
+const TKINDS = {
+  house:{name:'Haushaltsstrom (Bezug)', work:'Arbeitspreis', base:true},
+  hp:   {name:'Wärmepumpenstrom', work:'Arbeitspreis', base:true},
+  feed: {name:'Einspeisevergütung', work:'Vergütung', base:false},
+};
+const SERIES = {
+  self:{name:'Eigenverbrauch', color:'var(--c-self)'},
+  exp: {name:'Einspeisung',    color:'var(--c-exp)'},
+  imp: {name:'Netzbezug',      color:'var(--c-imp)'},
+  hp:  {name:'Wärmepumpe',     color:'var(--c-hp)'},
+};
+const CHARTS = {
+  pv:   {label:'PV-Strom',   segs:['self','exp']},
+  house:{label:'Hausstrom',  segs:['self','imp']},
+  hp:   {label:'Wärmepumpe', segs:['hp']},
+};
+
+/* ================= Speicher (IndexedDB) ================= */
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('energie', 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        for (const s of ['readings', 'photos', 'tariffs', 'swaps']) db.createObjectStore(s, {keyPath:'id'});
+        db.createObjectStore('kv', {keyPath:'key'});
+      };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  run(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      const r = fn(t.objectStore(store));
+      t.oncomplete = () => res(r && r.result);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error);
+    });
+  },
+  all(s) { return this.run(s, 'readonly', st => st.getAll()); },
+  get(s, id) { return this.run(s, 'readonly', st => st.get(id)); },
+  put(s, o) { return this.run(s, 'readwrite', st => st.put(o)); },
+  putMany(s, arr) { return this.run(s, 'readwrite', st => { arr.forEach(o => st.put(o)); }); },
+  del(s, id) { return this.run(s, 'readwrite', st => st.delete(id)); },
+  clear(s) { return this.run(s, 'readwrite', st => st.clear()); },
+};
+
+const S = {
+  readings: [], tariffs: [], swaps: [],
+  set: {kwp: 10.26, meters: {grid:'', pv:'', hp:''}, lastBackup: null, hideInstall: false},
+  tab: 'read', showAll: false,
+  st: {mode:'day', date: null, chart:'pv'},
+};
+async function saveSettings() { await DB.put('kv', {key:'settings', value:S.set}); }
+
+/* ================= Berechnung ================= */
+let SER = null;
+function invalidate() { SER = null; DAYC.clear(); }
+function swapOffset(sw, ts) { let o = 0; for (const s of sw) if (s.ts < ts) o += s.oldEnd - s.newStart; return o; }
+function ser(regId) {
+  if (!SER) {
+    SER = {};
+    for (const R of REGS) {
+      const sw = S.swaps.filter(s => s.reg === R.id).sort((a, b) => a.ts - b.ts);
+      const pts = S.readings.filter(r => r.reg === R.id).map(r => ({ts:r.ts, v:r.value + swapOffset(sw, r.ts)}));
+      for (const s of sw) pts.push({ts:s.ts, v:s.oldEnd + swapOffset(sw, s.ts)});
+      pts.sort((a, b) => a.ts - b.ts);
+      SER[R.id] = pts;
+    }
+  }
+  return SER[regId];
+}
+// Zählerstand zum Zeitpunkt t (linear interpoliert), plus Abstand der umgebenden Ablesungen
+function at(pts, t) {
+  if (!pts.length || t < pts[0].ts || t > pts[pts.length - 1].ts) return null;
+  let lo = 0, hi = pts.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m].ts <= t) lo = m; else hi = m; }
+  const a = pts[lo], b = pts[hi];
+  if (a.ts === t) return {v:a.v, gap:0};
+  if (b.ts === t) return {v:b.v, gap:0};
+  return {v: a.v + (b.v - a.v) * (t - a.ts) / (b.ts - a.ts), gap: b.ts - a.ts};
+}
+function tariffAt(kind, key) {
+  let best = null;
+  for (const t of S.tariffs) if (t.kind === kind && t.from <= key && (!best || t.from > best.from)) best = t;
+  return best;
+}
+const DAYC = new Map();
+function dayCalc(y, m, d) {
+  const t0 = dayStart(y, m, d), t1 = dayStart(y, m, d + 1);
+  const key = dkey(new Date(t0));
+  if (DAYC.has(key)) return DAYC.get(key);
+  const o = {key, est:false, label:d};
+  for (const R of REGS) {
+    const a = at(ser(R.id), t0), b = at(ser(R.id), t1);
+    if (a && b) { o[R.id] = Math.max(0, b.v - a.v); if (a.gap > 2 * DAY || b.gap > 2 * DAY) o.est = true; }
+    else o[R.id] = null;
+  }
+  o.self = (o.pv != null && o.exp != null) ? Math.max(0, o.pv - o.exp) : null;
+  o.house = (o.imp != null && o.self != null) ? o.imp + o.self : null;
+  const dim = daysInMonth(y, m);
+  const th = tariffAt('house', key), tw = tariffAt('hp', key), tf = tariffAt('feed', key);
+  o.costHouse = (o.imp != null && th) ? o.imp * th.work / 100 + (th.base || 0) / dim : null;
+  o.costHp = (o.hp != null && tw) ? o.hp * tw.work / 100 + (tw.base || 0) / dim : null;
+  o.revenue = (o.exp != null && tf) ? o.exp * tf.work / 100 : null;
+  o.savings = (o.self != null && th) ? o.self * th.work / 100 : null;
+  o.has = REGS.some(R => o[R.id] != null);
+  DAYC.set(key, o);
+  return o;
+}
+const SUMK = ['pv','exp','imp','hp','self','house','costHouse','costHp','revenue','savings'];
+function agg(days) {
+  const o = {days:0, est:false, estDays:0, selfH:null, pvS:null};
+  SUMK.forEach(k => o[k] = null);
+  const add = (k, v) => { o[k] = (o[k] || 0) + v; };
+  for (const d of days) {
+    if (!d.has) continue;
+    o.days++; if (d.est) { o.est = true; o.estDays++; }
+    for (const k of SUMK) if (d[k] != null) add(k, d[k]);
+    if (d.house != null) add('selfH', d.self);
+    if (d.self != null) add('pvS', d.pv);
+  }
+  o.quote = (o.pvS > 0) ? o.self / o.pvS : null;          // Eigenverbrauchsquote
+  o.autarky = (o.house > 0) ? o.selfH / o.house : null;   // Autarkiegrad (Haushalt ohne WP)
+  o.total = (o.house != null && o.hp != null) ? o.house + o.hp : null;
+  return o;
+}
+function monthDays(y, m) { const n = daysInMonth(y, m), a = []; for (let d = 1; d <= n; d++) a.push(dayCalc(y, m, d)); return a; }
+
+/* ================= Plausibilität ================= */
+function maxPerDay(regId) { return (regId === 'pv' || regId === 'exp') ? Math.max(20, S.set.kwp * 8) : (regId === 'imp' ? 150 : 200); }
+// letzter Bezugspunkt vor ts: Ablesung oder Zählerwechsel (Anfangsstand neu)
+function lastRef(regId, ts, exceptId) {
+  let best = null;
+  for (const r of S.readings) if (r.reg === regId && r.ts < ts && r.id !== exceptId && (!best || r.ts > best.ts)) best = {ts:r.ts, value:r.value};
+  for (const s of S.swaps) if (s.reg === regId && s.ts < ts && (!best || s.ts >= best.ts)) best = {ts:s.ts, value:s.newStart, swap:true};
+  return best;
+}
+function nextRef(regId, ts, exceptId) {
+  let best = null;
+  for (const r of S.readings) if (r.reg === regId && r.ts > ts && r.id !== exceptId && (!best || r.ts < best.ts)) best = {ts:r.ts, value:r.value};
+  for (const s of S.swaps) if (s.reg === regId && s.ts > ts && (!best || s.ts <= best.ts)) best = {ts:s.ts, value:s.oldEnd, swap:true};
+  return best;
+}
+function plaus(regId, v, ts, exceptId) {
+  const R = REG[regId], out = [];
+  const p = lastRef(regId, ts, exceptId), n = nextRef(regId, ts, exceptId);
+  if (p) {
+    if (v < p.value - 1e-6) out.push(`Der Wert ist kleiner als der vorherige Stand (${fmt(p.value, R.dec)} am ${fmtDT(p.ts)}).`);
+    else {
+      const days = Math.max(1, (ts - p.ts) / DAY), inc = v - p.value;
+      if (inc > maxPerDay(regId) * days) out.push(`Ungewöhnlich hoher Anstieg: +${fmt(inc, 1)} kWh seit ${fmtDT(p.ts)}.`);
+    }
+  }
+  if (n && v > n.value + 1e-6) out.push(`Der Wert ist größer als der spätere Stand (${fmt(n.value, R.dec)} am ${fmtDT(n.ts)}).`);
+  if (regId === 'imp' || regId === 'exp') {
+    const o = regId === 'imp' ? 'exp' : 'imp', po = lastRef(o, ts + 1);
+    if (p && po && Math.abs(v - po.value) < Math.abs(v - p.value))
+      out.push(`Der Wert liegt näher am letzten Stand von „${REG[o].name}“ (${REG[o].obis}). Wurde die richtige Anzeige abgelesen?`);
+  }
+  return out;
+}
+
+/* ================= UI-Helfer ================= */
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+let SHEET_CLOSE = null;
+function openSheet(title, body, {right = '', onClose = null} = {}) {
+  const sh = $('#sheet');
+  sh.innerHTML = `<div class="sheet-head"><button class="btn" data-act="closeSheet">Abbrechen</button><b>${esc(title)}</b><div style="justify-self:end">${right}</div></div><div class="sheet-body">${body}</div>`;
+  sh.classList.add('on'); sh.scrollTop = 0; document.body.classList.add('lock');
+  SHEET_CLOSE = onClose;
+}
+function closeSheet() {
+  $('#sheet').classList.remove('on'); $('#sheet').innerHTML = ''; document.body.classList.remove('lock');
+  if (SHEET_CLOSE) { const f = SHEET_CLOSE; SHEET_CLOSE = null; f(); }
+}
+function lastReading(regId) { let b = null; for (const r of S.readings) if (r.reg === regId && (!b || r.ts > b.ts)) b = r; return b; }
+function meterLabel(R) { const n = S.set.meters[R.meter]; return [n, R.obis].filter(Boolean).join(' · ') || METERS[R.meter]; }
+
+/* ================= Ansicht: Ablesen ================= */
+function renderRead() {
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  let h = '';
+  if (navigator.standalone === false && /iPhone|iPad|iPod/.test(navigator.userAgent) && !S.set.hideInstall)
+    h += `<div class="note">Tipp: In Safari auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b> tippen. Dann läuft die App im Vollbild und deine Daten sind besser geschützt.<br><button class="btn" data-act="hideInstall">Ausblenden</button></div>`;
+  const lb = S.set.lastBackup;
+  if (S.readings.length >= 7 && (!lb || Date.now() - lb > 14 * DAY))
+    h += `<div class="note">${lb ? `Letzte Sicherung: ${fmtD(lb)}.` : 'Noch keine Sicherung erstellt.'} Die Daten liegen nur auf diesem Gerät.<br><button class="btn" data-act="backup">Jetzt sichern</button></div>`;
+
+  const y = new Date(today0.getTime() - DAY);
+  const yd = dayCalc(y.getFullYear(), y.getMonth(), y.getDate());
+  if (yd.has) {
+    h += `<div class="card"><div class="small muted" style="margin-bottom:6px">Gestern (0–24 Uhr)</div><div class="summary">
+      <div><div class="k">PV-Erzeugung</div><div class="v">${fmtKwh(yd.pv)} kWh</div></div>
+      <div><div class="k">Eigenverbrauch</div><div class="v">${fmtKwh(yd.self)} kWh</div></div>
+      <div><div class="k">Netzbezug</div><div class="v">${fmtKwh(yd.imp)} kWh</div></div>
+      <div><div class="k">Wärmepumpe</div><div class="v">${fmtKwh(yd.hp)} kWh</div></div></div></div>`;
+  }
+  for (const R of REGS) {
+    const lr = lastReading(R.id);
+    const done = lr && lr.ts >= today0.getTime();
+    h += `<div class="card tile">
+      <div class="top"><span class="name">${R.name}</span>${done ? '<span class="done">✓ heute erfasst</span>' : '<span class="open">offen</span>'}</div>
+      <div class="meta">${esc(meterLabel(R))}</div>
+      <div class="val">${lr ? fmt(lr.value, R.dec) : '—'} <small>kWh</small></div>
+      <div class="when">${lr ? 'zuletzt ' + rel(lr.ts) : 'noch keine Ablesung'}</div>
+      <div class="acts">
+        <button class="btn primary" data-act="cam" data-reg="${R.id}">${icoCam} Foto</button>
+        <button class="btn" data-act="manual" data-reg="${R.id}">${icoPen} Manuell</button>
+      </div></div>`;
+  }
+  h += `<h2>Letzte Ablesungen</h2>`;
+  const list = [...S.readings].sort((a, b) => b.ts - a.ts);
+  if (!list.length) h += `<div class="list"><div class="empty">Noch keine Ablesungen.</div></div>`;
+  else {
+    const show = S.showAll ? list : list.slice(0, 16);
+    let lastDay = '', rows = '';
+    for (const r of show) {
+      const d = new Date(r.ts), k = dkey(d);
+      if (k !== lastDay) { rows += `<div class="day">${WD[d.getDay()]} ${fmtD(r.ts)}</div>`; lastDay = k; }
+      const R = REG[r.reg];
+      rows += `<button class="row" data-act="edit" data-id="${r.id}"><span class="t">${tkey(d)}</span><span class="n">${R.name}</span><span class="v">${fmt(r.value, R.dec)}</span><span class="s">${r.source === 'photo' ? icoCam : r.source === 'import' ? icoImp : icoPen}</span></button>`;
+    }
+    h += `<div class="list">${rows}</div>`;
+    if (list.length > 16) h += `<button class="btn link block" data-act="showAll">${S.showAll ? 'Weniger anzeigen' : `Alle ${list.length} anzeigen`}</button>`;
+  }
+  $('#main').innerHTML = h;
+}
+
+/* ================= Erfassen / Bearbeiten ================= */
+let CTX = null;
+function openEntry(opts) {
+  // opts: {reg, source:'manual'|'photo', reading?, photo?:{canvas, ocr:Promise}}
+  const R = REG[opts.reg];
+  const r = opts.reading;
+  const now = r ? new Date(r.ts) : new Date();
+  CTX = {...opts, touched:false, force:false};
+  const photoHtml = opts.photo ? `<img class="photo" id="eImg" alt="Foto des Zählers">
+      <button class="btn link" data-act="retake">↺ Neu aufnehmen</button>` : (r && r.photoId ? `<img class="photo" id="eImg" alt="Foto des Zählers">` : '');
+  const body = `
+    <p class="muted small" style="margin-top:10px">${esc(meterLabel(R))}</p>
+    ${photoHtml}
+    <label class="l" for="eVal">Zählerstand</label>
+    <div class="unit"><input id="eVal" class="big" inputmode="decimal" autocomplete="off" placeholder="${fmt(0, R.dec)}" value="${r ? fmt(r.value, R.dec).replace(/\./g, '') : ''}"><span>kWh</span></div>
+    <div class="ocr" id="eOcr">${opts.photo ? 'Ziffern werden erkannt …' : `${R.dec} Nachkommastelle${R.dec > 1 ? 'n' : ''}`}</div>
+    <div class="two"><div><label class="l" for="eDate">Datum</label><input type="date" id="eDate" value="${dkey(now)}"></div>
+    <div><label class="l" for="eTime">Uhrzeit</label><input type="time" id="eTime" value="${tkey(now)}"></div></div>
+    <div id="eWarn" class="warnbox hidden"></div>
+    <button class="btn primary block" id="eSave" data-act="saveEntry">Speichern</button>
+    ${r ? '<button class="btn danger block" data-act="delEntry">Ablesung löschen</button>' : ''}`;
+  openSheet(r ? `${R.name} bearbeiten` : R.name, body);
+  const inp = $('#eVal');
+  inp.addEventListener('input', () => { CTX.touched = true; resetWarn(); });
+  ['eDate', 'eTime'].forEach(id => $('#' + id).addEventListener('change', resetWarn));
+  if (opts.photo) {
+    $('#eImg').src = opts.photo.canvas.toDataURL('image/jpeg', 0.85);
+    const ctx = CTX;
+    opts.photo.ocr.then(res => {
+      if (CTX !== ctx || !$('#eOcr')) return;
+      if (res && res.v != null) {
+        if (!ctx.touched) inp.value = fmt(res.v, R.dec).replace(/\./g, '');
+        $('#eOcr').innerHTML = res.sure ? 'Erkannt und plausibel – bitte mit dem Foto vergleichen.' : '<b>Unsicher erkannt</b> – bitte mit dem Foto vergleichen und korrigieren.';
+      } else {
+        $('#eOcr').textContent = 'Keine Ziffern erkannt – bitte Wert eintippen.';
+        inp.focus();
+      }
+    }).catch(e => { if ($('#eOcr')) $('#eOcr').textContent = 'Texterkennung nicht verfügbar (' + e.message + '). Bitte Wert eintippen.'; });
+  } else if (r && r.photoId) {
+    DB.get('photos', r.photoId).then(p => { if (p && $('#eImg')) $('#eImg').src = URL.createObjectURL(new Blob([p.data], {type:p.type})); });
+  } else if (!r) {
+    setTimeout(() => inp.focus(), 50);
+  }
+}
+function resetWarn() { if (!CTX) return; CTX.force = false; $('#eWarn').classList.add('hidden'); $('#eSave').textContent = 'Speichern'; }
+async function saveEntry() {
+  const R = REG[CTX.reg];
+  const v = parseNum($('#eVal').value);
+  const warn = $('#eWarn');
+  const dv = $('#eDate').value, tv = $('#eTime').value || '12:00';
+  if (v == null || v < 0) { warn.innerHTML = '<p>Bitte einen gültigen Zählerstand eingeben.</p>'; warn.classList.remove('hidden'); return; }
+  if (!dv) { warn.innerHTML = '<p>Bitte ein Datum wählen.</p>'; warn.classList.remove('hidden'); return; }
+  const [Y, M, D] = dv.split('-').map(Number), [hh, mm] = tv.split(':').map(Number);
+  const ts = new Date(Y, M - 1, D, hh, mm).getTime();
+  const val = +v.toFixed(R.dec);
+  const issues = [];
+  if (ts > Date.now() + 10 * 60e3) issues.push('Datum/Uhrzeit liegt in der Zukunft.');
+  issues.push(...plaus(R.id, val, ts, CTX.reading && CTX.reading.id));
+  if (issues.length && !CTX.force) {
+    warn.innerHTML = issues.map(i => `<p>⚠︎ ${esc(i)}</p>`).join('') + '<p>Prüfe den Wert oder tippe erneut, um trotzdem zu speichern.</p>';
+    warn.classList.remove('hidden');
+    $('#eSave').textContent = 'Trotzdem speichern';
+    CTX.force = true;
+    return;
+  }
+  let photoId = CTX.reading ? CTX.reading.photoId : null;
+  if (CTX.photo) {
+    const blob = await new Promise(res => CTX.photo.canvas.toBlob(res, 'image/jpeg', 0.82));
+    photoId = uid();
+    await DB.put('photos', {id:photoId, type:'image/jpeg', data: await blob.arrayBuffer()});
+  }
+  const rec = CTX.reading ? {...CTX.reading, ts, value:val, photoId} :
+    {id:uid(), reg:R.id, ts, value:val, source:CTX.source, photoId, created:Date.now()};
+  await DB.put('readings', rec);
+  S.readings = S.readings.filter(x => x.id !== rec.id).concat(rec);
+  invalidate();
+  CTX = null; closeSheet(); render();
+  toast(`${R.name}: ${fmt(val, R.dec)} kWh gespeichert`);
+}
+async function delEntry() {
+  const r = CTX.reading;
+  if (!confirm('Diese Ablesung wirklich löschen?')) return;
+  await DB.del('readings', r.id);
+  if (r.photoId) await DB.del('photos', r.photoId);
+  S.readings = S.readings.filter(x => x.id !== r.id);
+  invalidate(); CTX = null; closeSheet(); render(); toast('Ablesung gelöscht');
+}
+
+/* ================= Kamera ================= */
+const Cam = {
+  stream:null, track:null, reg:null, zoom:1, hwZoom:null, torch:false,
+  async open(regId) {
+    this.reg = regId;
+    const R = REG[regId];
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return this.fallback(regId);
+    $('#camTitle').textContent = R.name;
+    $('#camSub').textContent = meterLabel(R);
+    $('#camHint').textContent = R.hint;
+    $('#camFrame').classList.toggle('roller', R.kind === 'roller');
+    $('#cam').classList.add('on'); document.body.classList.add('lock');
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:2560}, height:{ideal:1440}}});
+    } catch (e) {
+      this.close();
+      toast('Kamera nicht freigegeben – Foto wird über die Fotoauswahl aufgenommen');
+      return this.fallback(regId);
+    }
+    const v = $('#camVideo');
+    v.srcObject = this.stream;
+    try { await v.play(); } catch (e) {}
+    this.track = this.stream.getVideoTracks()[0];
+    const caps = this.track.getCapabilities ? this.track.getCapabilities() : {};
+    $('#camTorch').hidden = !caps.torch;
+    this.torch = false; $('#camTorch').classList.remove('on');
+    this.hwZoom = caps.zoom && caps.zoom.max > 1 ? caps.zoom : null;
+    this.setZoom(1);
+  },
+  close() {
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    this.stream = null; this.track = null;
+    $('#camVideo').srcObject = null;
+    $('#cam').classList.remove('on');
+    if (!$('#sheet').classList.contains('on')) document.body.classList.remove('lock');
+  },
+  setZoom(z) {
+    this.zoom = z;
+    $('#camZoom').textContent = (z % 1 ? fmt(z, 1) : z) + '×';
+    if (this.hwZoom) {
+      this.track.applyConstraints({advanced:[{zoom: Math.min(this.hwZoom.max, Math.max(this.hwZoom.min, z))}]}).catch(() => {});
+      $('#camVideo').style.transform = '';
+    } else $('#camVideo').style.transform = `scale(${z})`;
+  },
+  nextZoom() { const steps = [1, 1.5, 2, 3]; this.setZoom(steps[(steps.indexOf(this.zoom) + 1) % steps.length]); },
+  async toggleTorch() {
+    this.torch = !this.torch;
+    try { await this.track.applyConstraints({advanced:[{torch:this.torch}]}); $('#camTorch').classList.toggle('on', this.torch); }
+    catch (e) { this.torch = false; toast('Licht nicht verfügbar'); }
+  },
+  shot() {
+    const v = $('#camVideo');
+    const vw = v.videoWidth, vh = v.videoHeight;
+    if (!vw) { toast('Kamera startet noch …'); return; }
+    const full = document.createElement('canvas'); full.width = vw; full.height = vh;
+    full.getContext('2d').drawImage(v, 0, 0);
+    // Rahmen (Bildschirm) → Videokoordinaten (object-fit: cover, ggf. digitaler Zoom)
+    const box = $('#cam').getBoundingClientRect(), fr = $('#camFrame').getBoundingClientRect();
+    const z = this.hwZoom ? 1 : this.zoom;
+    const s = Math.max(box.width / vw, box.height / vh) * z;
+    const ox = (box.width - vw * s) / 2, oy = (box.height - vh * s) / 2;
+    const rect = {x:(fr.left - box.left - ox) / s, y:(fr.top - box.top - oy) / s, w:fr.width / s, h:fr.height / s};
+    const regId = this.reg;
+    this.close();
+    startPhotoEntry(regId, full, rect);
+  },
+  fallback(regId) {
+    const inp = $('#fileCam');
+    inp.value = '';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      const img = await loadImage(f);
+      const full = document.createElement('canvas'); full.width = img.naturalWidth; full.height = img.naturalHeight;
+      full.getContext('2d').drawImage(img, 0, 0);
+      const w = full.width, h = full.height;
+      startPhotoEntry(regId, full, {x:w * 0.05, y:h * 0.36, w:w * 0.9, h:h * 0.28});
+    };
+    inp.click();
+  },
+};
+function loadImage(file) {
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = URL.createObjectURL(file); });
+}
+function clampRect(r, W, H) {
+  const x = Math.max(0, r.x), y = Math.max(0, r.y);
+  return {x, y, w:Math.max(1, Math.min(W, r.x + r.w) - x), h:Math.max(1, Math.min(H, r.y + r.h) - y)};
+}
+function startPhotoEntry(regId, full, rect) {
+  // Belegfoto: Rahmen mit etwas Rand, max. 1400 px breit
+  const pr = clampRect({x:rect.x - rect.w * 0.08, y:rect.y - rect.h * 0.7, w:rect.w * 1.16, h:rect.h * 2.4}, full.width, full.height);
+  const sc = Math.min(1, 1400 / pr.w);
+  const photo = document.createElement('canvas');
+  photo.width = Math.round(pr.w * sc); photo.height = Math.round(pr.h * sc);
+  photo.getContext('2d').drawImage(full, pr.x, pr.y, pr.w, pr.h, 0, 0, photo.width, photo.height);
+  const ocrRect = clampRect(rect, full.width, full.height);
+  const ocr = recognize(regId, full, ocrRect, Date.now());
+  openEntry({reg:regId, source:'photo', photo:{canvas:photo, ocr}});
+}
+
+/* ================= Texterkennung ================= */
+// LCD-Zähler: 7-Segment-Modell (Apache-2.0, github.com/Shreeshrii/tessdata_ssd), Rollenzählwerk: Standardmodell
+const SSD_PATH = 'https://raw.githubusercontent.com/Shreeshrii/tessdata_ssd/e493a10a4bf81632506cf24ba99d83854afff9f6';
+const OCRP = {};
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('keine Internetverbindung')); document.head.appendChild(s); });
+}
+function ocrStatus(t) { const el = $('#eOcr'); if (el) el.textContent = t; }
+function ocrWorker(kind) {
+  if (!OCRP[kind]) OCRP[kind] = (async () => {
+    if (!window.Tesseract) { ocrStatus('Texterkennung wird geladen …'); await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'); }
+    ocrStatus('Texterkennung wird vorbereitet (beim ersten Mal einige MB) …');
+    const w = kind === 'lcd' ? await Tesseract.createWorker('ssd_int', 1, {langPath:SSD_PATH, gzip:false}) : await Tesseract.createWorker('eng', 1, {});
+    await w.setParameters({tessedit_char_whitelist:'0123456789.,', tessedit_pageseg_mode:'7'});
+    return w;
+  })().catch(e => { delete OCRP[kind]; throw e; });
+  return OCRP[kind];
+}
+// Bildaufbereitung: Graustufen, optional Weichzeichnen (verbindet LCD-Segmente), Otsu-Schwelle, dunkle Schrift auf hell
+function prep(src, r, targetH, blur) {
+  const sc = targetH / r.h, w = Math.max(8, Math.round(r.w * sc)), h = targetH;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', {willReadFrequently:true});
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, w, h);
+  const id = x.getImageData(0, 0, w, h), d = id.data, n = w * h;
+  let g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  if (blur) {
+    const rad = Math.max(1, Math.round(h * 0.025));
+    const t = new Float32Array(n);
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+      let s = 0, c2 = 0; for (let k = -rad; k <= rad; k++) { const xk = xx + k; if (xk >= 0 && xk < w) { s += g[yy * w + xk]; c2++; } } t[yy * w + xx] = s / c2; }
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+      let s = 0, c2 = 0; for (let k = -rad; k <= rad; k++) { const yk = yy + k; if (yk >= 0 && yk < h) { s += t[yk * w + xx]; c2++; } } g[yy * w + xx] = s / c2; }
+  }
+  const hist = new Array(256).fill(0); for (let i = 0; i < n; i++) hist[Math.min(255, g[i] | 0)]++;
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, best = 0, thr = 127;
+  for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * hist[i];
+    const mB = sB / wB, mF = (sum - sB) / wF, between = wB * wF * (mB - mF) * (mB - mF); if (between > best) { best = between; thr = i; } }
+  let dark = 0; for (let i = 0; i < n; i++) if (g[i] <= thr) dark++;
+  const invert = dark > n / 2;   // überwiegend dunkel → helle Ziffern auf dunklem Grund (Rollenzählwerk)
+  const bin = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { let on = g[i] <= thr; if (invert) on = !on; bin[i] = on ? 1 : 0; }
+  // Flächen, die den linken/rechten Rand berühren (Gehäuse, Rahmen), entfernen
+  const stack = [];
+  for (let yy = 0; yy < h; yy++) { stack.push(yy * w, yy * w + w - 1); }
+  while (stack.length) { const i = stack.pop(); if (!bin[i]) continue; bin[i] = 0; const xx = i % w;
+    if (xx > 0) stack.push(i - 1); if (xx < w - 1) stack.push(i + 1); if (i >= w) stack.push(i - w); if (i + w < n) stack.push(i + w); }
+  for (let i = 0; i < n; i++) { const v = bin[i] ? 0 : 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  x.putImageData(id, 0, 0);
+  const o = document.createElement('canvas'), m = Math.round(h * 0.25);
+  o.width = w + 2 * m; o.height = h + 2 * m;
+  const ox = o.getContext('2d');   ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, m, m);
+  o.bin = {bin, w, h};
+  return o;
+}
+// Eigene 7-Segment-Auswertung: Ziffern über Spaltenprojektion trennen, dann jedes Segment einzeln prüfen
+const SEG_DIGITS = {abcdef:'0', bc:'1', abdeg:'2', abcdg:'3', bcfg:'4', acdfg:'5', acdefg:'6', cdefg:'6', abc:'7', abcf:'7', abcdefg:'8', abcdfg:'9', abcfg:'9'};
+function deslant({bin, w, h}, k) {
+  if (!k) return bin;
+  const out = new Uint8Array(w * h), c = Math.round(k * (h - 1) / 2);
+  for (let y = 0; y < h; y++) { const sh = Math.round(k * (h - 1 - y)) - c;
+    for (let x = 0; x < w; x++) { const sx = x + sh; if (sx >= 0 && sx < w) out[y * w + x] = bin[y * w + sx]; } }
+  return out;
+}
+function seg7Decode(img, k) {
+  const {w, h} = img, bin = deslant(img, k);
+  const col = new Array(w).fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) col[x] += bin[y * w + x];
+  const minInk = Math.max(1, h * 0.02), maxGap = Math.max(2, Math.round(h * 0.03));
+  const runs = []; let x0 = -1, last = -1;
+  for (let x = 0; x < w; x++) {
+    if (col[x] >= minInk) { if (x0 < 0) x0 = x; else if (x - last > maxGap + 1) { runs.push([x0, last]); x0 = x; } last = x; }
+  }
+  if (x0 >= 0) runs.push([x0, last]);
+  const comps = runs.map(([a, b]) => {
+    let t = h, bt = -1;
+    for (let y = 0; y < h; y++) for (let x = a; x <= b; x++) if (bin[y * w + x]) { if (y < t) t = y; if (y > bt) bt = y; }
+    return {x0:a, x1:b, y0:t, y1:bt, w:b - a + 1, h:bt - t + 1};
+  }).filter(c => c.h > 0);
+  if (!comps.length) return '';
+  const H = Math.max(...comps.map(c => c.h));
+  const digs = comps.filter(c => c.h >= 0.6 * H);
+  const base = Math.max(...digs.map(c => c.y1)), top = Math.min(...digs.map(c => c.y0)), DH = base - top + 1;
+  const wide = digs.filter(c => c.w >= 0.45 * DH).map(c => c.w).sort((a, b) => a - b);
+  const Wd = wide.length ? wide[wide.length >> 1] : Math.round(0.5 * DH);
+  let s = '', prevX1 = -1;
+  for (const c of comps) {
+    if (c.h >= 0.6 * H) {
+      if (c.w < 0.25 * DH) { s += '1'; prevX1 = c.x1; continue; }
+      // schmale Ziffern (z. B. 3, 7 ohne linke Segmente) auf normale Ziffernbreite nach links erweitern
+      const x0 = c.w < 0.75 * Wd ? Math.max(0, c.x1 - Wd + 1) : c.x0, cw = c.x1 - x0 + 1;
+      const box = (fx0, fx1, fy0, fy1) => {
+        const xa = Math.max(prevX1 + 1, x0 + Math.floor(fx0 * cw)), xb = x0 + Math.ceil(fx1 * cw), ya = top + Math.floor(fy0 * DH), yb = top + Math.ceil(fy1 * DH);
+        let on = 0, all = 0; for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { all++; on += bin[y * w + x]; }
+        return all ? on / all : 0;
+      };
+      const seg = {a:box(.25, .75, 0, .14), b:box(.7, 1, .18, .4), c:box(.7, 1, .6, .82), d:box(.25, .75, .86, 1), e:box(0, .3, .6, .82), f:box(0, .3, .18, .4), g:box(.25, .75, .43, .57)};
+      const key = Object.keys(seg).filter(z => seg[z] > 0.25).join('');
+      s += SEG_DIGITS[key] || '?';
+      prevX1 = c.x1;
+    } else if (c.h < 0.3 * H && c.w < 0.35 * H && c.y1 >= base - 0.2 * H) { s += '.'; prevX1 = c.x1; }
+    else s += ' ';
+  }
+  return s.replace(/^\.+|\.+$/g, '');
+}
+function seg7Best(img) {
+  let best = '', bs = -1e9;
+  for (const k of [0, 0.08, 0.16, 0.24]) {
+    const r = seg7Decode(img, k), dg = (r.match(/\d/g) || []).length, bad = (r.match(/\?/g) || []).length;
+    const sc = dg - 3 * bad; if (sc > bs) { bs = sc; best = r; }
+  }
+  return best.replace(/\?/g, ' ');
+}
+async function recognize(regId, src, rect, ts) {
+  const kind = REG[regId].kind;
+  const texts = [];
+  const plain = prep(src, rect, 110, false);
+  if (kind === 'lcd') texts.push(seg7Best(plain.bin));
+  try {
+    const w = await ocrWorker(kind);
+    ocrStatus('Ziffern werden erkannt …');
+    for (const img of [plain, prep(src, rect, 110, true)]) {
+      const { data } = await w.recognize(img);
+      texts.push(data.text || '');
+    }
+  } catch (e) { if (!texts.length || !texts[0].trim()) throw e; }
+  const res = pickValue(regId, texts, ts);
+  if (res) res.raw = texts.map(t => t.trim()).join(' | ');
+  return res;
+}
+// Aus erkanntem Text den plausibelsten Zählerstand wählen (Abgleich mit letzter Ablesung)
+function pickValue(regId, texts, ts) {
+  const R = REG[regId], p = lastRef(regId, ts);
+  const maxInc = p ? maxPerDay(regId) * Math.max(1, (ts - p.ts) / DAY) + 1 : Infinity;
+  const cands = [];
+  texts.forEach((txt, vi) => {
+    let t = (txt || '').replace(/\s+/g, '');
+    t = t.replace(/[12][.,]8[.,][01]|8[.,]2[.,]1/g, ' ');   // OBIS-Kennzahlen entfernen
+    for (const part of t.split(' ')) {
+      const m = part.match(/(\d+)[.,](\d{1,4})/);
+      if (m) cands.push({v:parseFloat(m[1] + '.' + m[2].slice(0, R.dec)), L:m[1].length + Math.min(R.dec, m[2].length), sep:1, vi});
+      const dg = part.replace(/\D/g, '');
+      for (let L = dg.length; L >= Math.max(R.dec + 2, 4); L--)
+        for (let s = 0; s + L <= dg.length; s++)
+          cands.push({v:parseInt(dg.substr(s, L), 10) / Math.pow(10, R.dec), L, sep:0, vi, full:L === dg.length});
+    }
+  });
+  if (!cands.length) return null;
+  const key = c => c.v.toFixed(R.dec), votes = {};
+  cands.forEach(c => { (votes[key(c)] = votes[key(c)] || new Set()).add(c.vi); });
+  const score = c => c.L * 2 + (c.sep ? 3 : 0) + (votes[key(c)].size > 1 ? 4 : 0) + (c.full ? 2 : 0);
+  let best = null, bs = -1e9;
+  if (p) for (const c of cands) { const inc = c.v - p.value; if (inc < -0.0005 || inc > maxInc) continue; const s = score(c) - (inc / maxInc); if (s > bs) { bs = s; best = c; } }
+  if (best) return {v:+best.v.toFixed(R.dec), sure:true};
+  for (const c of cands) { const s = score(c); if (s > bs) { bs = s; best = c; } }
+  return {v:+best.v.toFixed(R.dec), sure:false};
+}
+
+/* ================= Ansicht: Auswertung ================= */
+function statsDefaultDate() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 1); return d; }
+function periodLabel() {
+  const {mode, date:d} = S.st;
+  if (mode === 'day') return `${WD[d.getDay()]} ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  if (mode === 'month') return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  return String(d.getFullYear());
+}
+function shiftPeriod(dir) {
+  const d = new Date(S.st.date);
+  if (S.st.mode === 'day') d.setDate(d.getDate() + dir);
+  else if (S.st.mode === 'month') { d.setDate(1); d.setMonth(d.getMonth() + dir); }
+  else { d.setMonth(0, 1); d.setFullYear(d.getFullYear() + dir); }
+  S.st.date = d; renderStats();
+}
+function isLatestPeriod() {
+  const d = S.st.date, n = new Date();
+  if (S.st.mode === 'day') return d.getTime() >= statsDefaultDate().getTime() + DAY;
+  if (S.st.mode === 'month') return d.getFullYear() > n.getFullYear() || (d.getFullYear() === n.getFullYear() && d.getMonth() >= n.getMonth());
+  return d.getFullYear() >= n.getFullYear();
+}
+function kpi(label, val, unit, sw, wide) {
+  return `<div class="kpi${wide ? ' wide' : ''}"><div class="k">${sw ? `<span class="sw" style="background:${sw}"></span>` : ''}${label}</div><div class="v">${val}${unit ? ` <small>${unit}</small>` : ''}</div></div>`;
+}
+function renderStats() {
+  if (!S.st.date) S.st.date = statsDefaultDate();
+  const {mode, date:d, chart} = S.st;
+  const y = d.getFullYear(), m = d.getMonth();
+  let sum, bars, cover = '';
+  if (mode === 'day') {
+    sum = agg([dayCalc(y, m, d.getDate())]);
+    bars = monthDays(y, m).map(o => ({o, label:o.label, full:`${o.label}. ${MONTHS[m]}`, sel:o.label === d.getDate(), drill:{mode:'day', date:new Date(y, m, o.label)}}));
+    if (sum.est) cover = 'Geschätzt: In diesem Zeitraum fehlen Ablesungen, Werte sind überbrückt.';
+  } else if (mode === 'month') {
+    const days = monthDays(y, m);
+    sum = agg(days);
+    bars = days.map(o => ({o, label:o.label, full:`${o.label}. ${MONTHS[m]} ${y}`, drill:{mode:'day', date:new Date(y, m, o.label)}}));
+    cover = `Daten für ${sum.days} von ${days.length} Tagen${sum.est ? ' · enthält geschätzte Werte' : ''}`;
+  } else {
+    const all = [];
+    bars = [];
+    for (let mm = 0; mm < 12; mm++) {
+      const days = monthDays(y, mm); all.push(...days);
+      const a = agg(days); a.has = a.days > 0; a.est = a.estDays > a.days * 0.25;
+      bars.push({o:a, label:MSHORT[mm], full:`${MONTHS[mm]} ${y}`, drill:{mode:'month', date:new Date(y, mm, 1)}});
+    }
+    sum = agg(all);
+    cover = `Daten für ${sum.days} Tage${sum.est ? ' · enthält geschätzte Werte' : ''}`;
+  }
+  let h = `<div class="seg" role="group">
+    <button data-act="stMode" data-mode="day" aria-pressed="${mode === 'day'}">Tag</button>
+    <button data-act="stMode" data-mode="month" aria-pressed="${mode === 'month'}">Monat</button>
+    <button data-act="stMode" data-mode="year" aria-pressed="${mode === 'year'}">Jahr</button></div>
+    <div class="pnav"><button class="btn" data-act="stPrev" aria-label="Zurück">‹</button><b>${periodLabel()}</b><button class="btn" data-act="stNext" aria-label="Weiter" ${isLatestPeriod() ? 'disabled' : ''}>›</button></div>`;
+  if (!S.readings.length) {
+    $('#main').innerHTML = h + `<div class="card empty">Noch keine Daten. Für einen Tageswert braucht jedes Zählwerk Ablesungen vor und nach dem Tag (z. B. gestern und heute).</div>`;
+    return;
+  }
+  if (cover) h += `<div class="cover">${cover}</div>`;
+  if (!sum.days) h += `<div class="card empty">Für diesen Zeitraum gibt es noch keine Werte.${mode === 'day' ? '<br>Ein Tag (0–24 Uhr) wird berechnet, sobald es eine Ablesung davor und danach gibt.' : ''}</div>`;
+  h += `<div class="kpis">
+    ${kpi('PV-Erzeugung', fmtKwh(sum.pv), 'kWh')}
+    ${kpi('Eigenverbrauch', fmtKwh(sum.self), 'kWh', SERIES.self.color)}
+    ${kpi('Einspeisung', fmtKwh(sum.exp), 'kWh', SERIES.exp.color)}
+    ${kpi('Netzbezug', fmtKwh(sum.imp), 'kWh', SERIES.imp.color)}
+    ${kpi('Hausverbrauch', fmtKwh(sum.house), 'kWh')}
+    ${kpi('Wärmepumpe', fmtKwh(sum.hp), 'kWh', SERIES.hp.color)}</div>`;
+  // Diagramm
+  const C = CHARTS[chart];
+  h += `<div class="card"><div class="chips" role="group">${Object.entries(CHARTS).map(([k, c]) => `<button data-act="stChart" data-chart="${k}" aria-pressed="${k === chart}">${c.label}</button>`).join('')}</div>
+    <div class="legend">${C.segs.length > 1 ? C.segs.map(s => `<span><i class="sw" style="background:${SERIES[s].color}"></i>${SERIES[s].name}</span>`).join('') : ''}${bars.some(b => b.o.est) ? '<span class="est">blass = geschätzt</span>' : ''}</div>
+    <div class="chartwrap" id="chart"></div>
+    <details class="tbl"><summary>Als Tabelle anzeigen</summary>${chartTable(bars, C)}</details></div>`;
+  // Kennzahlen + Geld
+  h += `<h3>Kennzahlen</h3><div class="kpis">
+    ${kpi('Eigenverbrauchsquote', fmtPct(sum.quote), '')}
+    ${kpi('Autarkiegrad', fmtPct(sum.autarky), '')}
+    ${kpi('Spez. Ertrag', sum.pv == null ? '–' : fmt(sum.pv / S.set.kwp, 2), 'kWh/kWp')}
+    ${kpi('Gesamtverbrauch', fmtKwh(sum.total), 'kWh')}</div>
+    <p class="small muted" style="margin:-4px 2px 8px">Eigenverbrauchsquote = Anteil des PV-Stroms, der im Haus genutzt wurde. Autarkiegrad = Anteil des Hausverbrauchs (ohne Wärmepumpe), der aus PV-Strom kam.</p>`;
+  const noT = !S.tariffs.length;
+  h += `<h3>Geld</h3>${noT ? `<div class="note">Noch keine Tarife eingetragen.<br><button class="btn" data-act="tab" data-tab="settings">Zu den Einstellungen</button></div>` : ''}
+    <div class="kpis">
+    ${kpi('Kosten Haushaltsstrom', fmtEur(sum.costHouse), '')}
+    ${kpi('Kosten Wärmepumpe', fmtEur(sum.costHp), '')}
+    ${kpi('Einspeisevergütung', fmtEur(sum.revenue), '')}
+    ${kpi('Ersparnis durch Eigenverbrauch', fmtEur(sum.savings), '')}</div>
+    <p class="small muted" style="margin:-4px 2px 8px">Kosten inkl. anteiligem Grundpreis. Ersparnis = Eigenverbrauch × Arbeitspreis Haushaltsstrom.</p>`;
+  $('#main').innerHTML = h;
+  drawChart($('#chart'), bars, C, mode);
+}
+function chartTable(bars, C) {
+  const cols = C.segs;
+  let t = `<table><thead><tr><th>${S.st.mode === 'year' ? 'Monat' : 'Tag'}</th>${cols.map(c => `<th>${SERIES[c].name}</th>`).join('')}${cols.length > 1 ? '<th>Summe</th>' : ''}</tr></thead><tbody>`;
+  for (const b of bars) {
+    if (!b.o.has) continue;
+    const vals = cols.map(c => b.o[c]);
+    const tot = vals.every(v => v == null) ? null : vals.reduce((s, v) => s + (v || 0), 0);
+    t += `<tr${b.o.est ? ' class="est"' : ''}><td>${esc(b.full)}</td>${vals.map(v => `<td>${fmtKwh(v)}</td>`).join('')}${cols.length > 1 ? `<td>${fmtKwh(tot)}</td>` : ''}</tr>`;
+  }
+  return t + '</tbody></table><p class="small muted">Alle Werte in kWh.</p>';
+}
+function niceTicks(max) {
+  if (!(max > 0)) return {top:1, step:0.25};
+  const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * p).find(s => s >= raw);
+  return {top:Math.ceil(max / step) * step, step};
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h}Z`;
+}
+function drawChart(el, bars, C, mode) {
+  const W = el.clientWidth || 340, H = 232, pl = 38, pr = 6, pt = 24, pb = 26;
+  const tot = b => C.segs.reduce((s, k) => s + (b.o[k] || 0), 0);
+  const {top, step} = niceTicks(Math.max(0, ...bars.map(tot)));
+  const iw = W - pl - pr, ih = H - pt - pb, band = iw / bars.length, bw = Math.max(3, Math.min(24, band * 0.7));
+  const Y = v => pt + ih - v / top * ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Balkendiagramm ${C.label}">`;
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    const yy = Y(v).toFixed(1);
+    s += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="${v === 0 ? 'var(--axis)' : 'var(--line)'}" stroke-width="1"/>`;
+    s += `<text x="${pl - 6}" y="${yy}" text-anchor="end" dominant-baseline="middle">${fmt(v, step < 1 ? 1 : 0)}</text>`;
+  }
+  s += `<text x="0" y="9" text-anchor="start">kWh</text>`;
+  bars.forEach((b, i) => {
+    const cx = pl + band * (i + 0.5), x = cx - bw / 2;
+    let acc = 0, segs = '';
+    const present = C.segs.filter(k => b.o[k] > 0);
+    present.forEach((k, j) => {
+      const v = b.o[k], y0 = Y(acc) - (j > 0 ? 2 : 0), y1 = Y(acc + v);
+      acc += v;
+      const hgt = y0 - y1; if (hgt <= 0.5) return;
+      const isTop = j === present.length - 1;
+      segs += isTop ? `<path d="${barPath(x, y1, bw, hgt, 4)}" fill="${SERIES[k].color}"/>` : `<rect x="${x}" y="${y1}" width="${bw}" height="${hgt}" fill="${SERIES[k].color}"/>`;
+    });
+    if (segs) s += `<g opacity="${b.o.est ? 0.4 : 1}">${segs}</g>`;
+    const showLabel = mode === 'year' || b.label === 1 || b.label % 5 === 0 || b.sel;
+    if (showLabel && !(mode !== 'year' && b.label === 30 && bars.length === 31 && !b.sel) && !(b.label === 25 && b.sel === false && bars.some(x => x.sel && Math.abs(x.label - 25) <= 1)))
+      s += `<text x="${cx}" y="${H - 8}" text-anchor="middle" style="${b.sel ? 'font-weight:700;fill:var(--ink)' : ''}">${b.label}</text>`;
+    if (b.sel) s += `<line x1="${cx - 7}" x2="${cx + 7}" y1="${pt + ih + 4}" y2="${pt + ih + 4}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>`;
+    s += `<rect class="hit" data-i="${i}" x="${pl + band * i}" y="${pt}" width="${band}" height="${ih + pb}" fill="transparent"/>`;
+  });
+  s += '</svg>';
+  el.innerHTML = s;
+  const show = (i) => {
+    const b = bars[i];
+    let tip = el.querySelector('.tip');
+    if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; el.appendChild(tip); }
+    const rows = C.segs.map(k => `<div class="r"><span><i class="sw" style="background:${SERIES[k].color}"></i>${SERIES[k].name}</span><span>${fmtKwh(b.o[k])} kWh</span></div>`).join('');
+    const tot = C.segs.length > 1 && b.o.has ? `<div class="r"><span>Summe</span><span>${fmtKwh(tot0(b))} kWh</span></div>` : '';
+    const drillTxt = b.drill.mode === 'month' ? 'Monat anzeigen' : 'Tag anzeigen';
+    tip.innerHTML = `<b>${esc(b.full)}${b.o.est ? ' <span class="est">(geschätzt)</span>' : b.o.estDays ? ' <span class="est">(teilw. geschätzt)</span>' : ''}</b>${b.o.has ? rows + tot : '<div class="muted">keine Daten</div>'}${b.o.has && !b.sel ? `<button class="btn primary" data-act="drill" data-i="${i}">${drillTxt}</button>` : ''}`;
+    const cx = pl + band * (i + 0.5);
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(W - tw, cx - tw / 2)) + 'px';
+    tip.style.top = '0px';
+  };
+  const tot0 = b => C.segs.reduce((s, k) => s + (b.o[k] || 0), 0);
+  el._bars = bars;
+  el.querySelectorAll('.hit').forEach(r => {
+    r.addEventListener('mouseenter', () => show(+r.dataset.i));
+    r.addEventListener('click', e => { e.stopPropagation(); show(+r.dataset.i); });
+  });
+  el.addEventListener('mouseleave', () => { const t = el.querySelector('.tip'); if (t) t.remove(); });
+}
+
+/* ================= Ansicht: Einstellungen ================= */
+function renderSettings() {
+  const tsort = [...S.tariffs].sort((a, b) => b.from.localeCompare(a.from));
+  let h = `<h3>Zähler</h3><div class="card">`;
+  for (const [k, name] of Object.entries(METERS)) {
+    h += `<label class="l" for="m_${k}">${name}</label><input id="m_${k}" data-meter="${k}" inputmode="numeric" placeholder="Zählernummer" value="${esc(S.set.meters[k])}">`;
+  }
+  h += `<button class="btn block" data-act="swapAdd">Zählerwechsel erfassen</button>`;
+  const sw = [...S.swaps].sort((a, b) => b.ts - a.ts);
+  if (sw.length) h += sw.map(s => `<div class="setrow"><span class="small">${fmtD(s.ts)} · ${REG[s.reg].name}: alt ${fmt(s.oldEnd, REG[s.reg].dec)} → neu ${fmt(s.newStart, REG[s.reg].dec)}</span><button class="btn link danger" data-act="swapDel" data-id="${s.id}">Löschen</button></div>`).join('');
+  h += `</div>`;
+
+  h += `<h3>Tarife</h3>`;
+  for (const [kind, K] of Object.entries(TKINDS)) {
+    const list = tsort.filter(t => t.kind === kind);
+    h += `<div class="card"><b>${K.name}</b>`;
+    h += list.length ? list.map(t => `<button class="tariff" data-act="tariffEdit" data-id="${t.id}"><span><span class="a">ab ${fmtD(fromKey(t.from).getTime())}</span>${t.name ? `<br><span class="b">${esc(t.name)}</span>` : ''}</span><span style="text-align:right">${fmt(t.work, 2)} ct/kWh${K.base ? `<br><span class="b">${fmt(t.base || 0, 2)} €/Monat</span>` : ''}</span></button>`).join('')
+      : '<p class="small muted">Noch kein Tarif.</p>';
+    h += `<button class="btn block" data-act="tariffAdd" data-kind="${kind}">+ Tarif hinzufügen</button></div>`;
+  }
+  h += `<h3>PV-Anlage</h3><div class="card"><label class="l" for="kwp" style="margin-top:0">Leistung</label><div class="unit"><input id="kwp" inputmode="decimal" value="${fmt(S.set.kwp, 2)}"><span>kWp</span></div></div>`;
+
+  h += `<h3>Daten</h3><div class="card">
+    <p class="small muted">Alle Werte liegen nur auf diesem iPhone. Sichere regelmäßig, z. B. in iCloud Drive oder Nextcloud.${S.set.lastBackup ? ` Letzte Sicherung: ${fmtD(S.set.lastBackup)}.` : ''}</p>
+    <label class="check"><input type="checkbox" id="bkPhotos"> Fotos in die Sicherung aufnehmen</label>
+    <button class="btn primary block" data-act="backup">Sicherung erstellen</button>
+    <button class="btn block" data-act="restore">Sicherung wiederherstellen</button>
+    <div class="setrow" style="margin-top:10px"><span>Papierwerte / Tabelle</span></div>
+    <button class="btn block" data-act="csvImport">CSV importieren</button>
+    <button class="btn block" data-act="csvTemplate">Vorlage herunterladen</button>
+    <button class="btn block" data-act="csvExport">Ablesungen als CSV exportieren</button>
+    <p class="small muted" id="storeInfo" style="margin-top:12px"></p></div>
+    <p class="small muted" style="text-align:center;margin-top:20px">Energiemanagement ${VERSION} · ${S.readings.length} Ablesungen</p>`;
+  $('#main').innerHTML = h;
+  document.querySelectorAll('[data-meter]').forEach(inp => inp.addEventListener('change', async () => { S.set.meters[inp.dataset.meter] = inp.value.trim(); await saveSettings(); toast('Gespeichert'); }));
+  $('#kwp').addEventListener('change', async e => { const v = parseNum(e.target.value); if (v > 0) { S.set.kwp = v; await saveSettings(); invalidate(); toast('Gespeichert'); } else e.target.value = fmt(S.set.kwp, 2); });
+  storeInfo();
+}
+async function storeInfo() {
+  const el = $('#storeInfo'); if (!el || !navigator.storage) return;
+  try {
+    const p = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    const e = navigator.storage.estimate ? await navigator.storage.estimate() : null;
+    el.textContent = `Speicher: ${p ? 'dauerhaft' : 'nicht dauerhaft (App auf den Home-Bildschirm legen)'}${e && e.usage != null ? ` · belegt ${fmt(e.usage / 1048576, 1)} MB` : ''}`;
+  } catch (_) {}
+}
+
+function openTariff(kind, t) {
+  const K = TKINDS[kind];
+  const body = `<p class="muted small" style="margin-top:10px">${K.name}</p>
+    <label class="l" for="tFrom">Gültig ab</label><input type="date" id="tFrom" value="${t ? t.from : dkey(new Date())}">
+    <label class="l" for="tWork">${K.work}</label><div class="unit"><input id="tWork" inputmode="decimal" placeholder="0,00" value="${t ? fmt(t.work, 2) : ''}"><span>ct/kWh</span></div>
+    ${K.base ? `<label class="l" for="tBase">Grundpreis</label><div class="unit"><input id="tBase" inputmode="decimal" placeholder="0,00" value="${t ? fmt(t.base || 0, 2) : ''}"><span>€/Monat</span></div>` : ''}
+    <label class="l" for="tName">Bezeichnung (optional)</label><input id="tName" placeholder="${kind === 'feed' ? 'z. B. ODR Einspeisung' : kind === 'hp' ? 'z. B. WP-Tarif' : 'z. B. TWH Haushalt'}" value="${t ? esc(t.name || '') : ''}">
+    <p class="small muted">Alle Preise brutto. Ein neuer Tarif gilt ab seinem Datum, bis ein späterer beginnt.</p>
+    <div id="tWarn" class="warnbox hidden"></div>
+    <button class="btn primary block" data-act="tariffSave" data-kind="${kind}" data-id="${t ? t.id : ''}">Speichern</button>
+    ${t ? `<button class="btn danger block" data-act="tariffDel" data-id="${t.id}">Tarif löschen</button>` : ''}`;
+  openSheet(t ? 'Tarif bearbeiten' : 'Neuer Tarif', body);
+}
+async function saveTariff(kind, id) {
+  const from = $('#tFrom').value, work = parseNum($('#tWork').value), base = TKINDS[kind].base ? (parseNum($('#tBase').value) || 0) : 0;
+  if (!from || work == null) { $('#tWarn').textContent = 'Bitte Datum und Preis eingeben.'; $('#tWarn').classList.remove('hidden'); return; }
+  const t = {id:id || uid(), kind, from, work, base, name:$('#tName').value.trim()};
+  await DB.put('tariffs', t);
+  S.tariffs = S.tariffs.filter(x => x.id !== t.id).concat(t);
+  invalidate(); closeSheet(); render(); toast('Tarif gespeichert');
+}
+
+function openSwap() {
+  const body = `<p class="small muted" style="margin-top:10px">Wenn ein Zähler getauscht wird, trägst du hier den letzten Stand des alten und den ersten Stand des neuen Zählers ein. Die Auswertung läuft dann ohne Sprung weiter.</p>
+    <label class="l" for="wMeter">Zähler</label><select id="wMeter">${Object.entries(METERS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
+    <div class="two"><div><label class="l" for="wDate">Datum</label><input type="date" id="wDate" value="${dkey(new Date())}"></div><div><label class="l" for="wTime">Uhrzeit</label><input type="time" id="wTime" value="${tkey(new Date())}"></div></div>
+    <div id="wRegs"></div>
+    <label class="l" for="wNo">Neue Zählernummer (optional)</label><input id="wNo" inputmode="numeric">
+    <div id="wWarn" class="warnbox hidden"></div>
+    <button class="btn primary block" data-act="swapSave">Speichern</button>`;
+  openSheet('Zählerwechsel', body);
+  const upd = () => {
+    const regs = REGS.filter(R => R.meter === $('#wMeter').value);
+    $('#wRegs').innerHTML = regs.map(R => `<label class="l">${R.name}${R.obis ? ' (' + R.obis + ')' : ''}: Endstand alter Zähler</label><div class="unit"><input data-old="${R.id}" inputmode="decimal"><span>kWh</span></div>
+      <label class="l">${R.name}: Anfangsstand neuer Zähler</label><div class="unit"><input data-new="${R.id}" inputmode="decimal" value="0"><span>kWh</span></div>`).join('');
+  };
+  $('#wMeter').addEventListener('change', upd); upd();
+}
+async function saveSwap() {
+  const meter = $('#wMeter').value, [Y, M, D] = $('#wDate').value.split('-').map(Number), [hh, mm] = ($('#wTime').value || '12:00').split(':').map(Number);
+  const ts = new Date(Y, M - 1, D, hh, mm).getTime();
+  const recs = [];
+  for (const R of REGS.filter(R => R.meter === meter)) {
+    const o = parseNum($(`[data-old="${R.id}"]`).value), n = parseNum($(`[data-new="${R.id}"]`).value);
+    if (o == null || n == null || isNaN(ts)) { $('#wWarn').textContent = 'Bitte alle Stände und das Datum eintragen.'; $('#wWarn').classList.remove('hidden'); return; }
+    recs.push({id:uid(), reg:R.id, ts, oldEnd:o, newStart:n});
+  }
+  await DB.putMany('swaps', recs);
+  S.swaps.push(...recs);
+  const no = $('#wNo').value.trim();
+  if (no) { S.set.meters[meter] = no; await saveSettings(); }
+  invalidate(); closeSheet(); render(); toast('Zählerwechsel gespeichert');
+}
+
+/* ================= Sichern / Import / Export ================= */
+async function saveFile(name, blob) {
+  const file = new File([blob], name, {type:blob.type});
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file], title:name}); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+function abToB64(buf) { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); }
+function b64ToAb(b64) { const s = atob(b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; }
+async function backup() {
+  const withPhotos = !!($('#bkPhotos') && $('#bkPhotos').checked);
+  const data = {app:'energiemanagement', format:1, exported:new Date().toISOString(), settings:S.set, readings:S.readings, tariffs:S.tariffs, swaps:S.swaps};
+  if (withPhotos) data.photos = (await DB.all('photos')).map(p => ({id:p.id, type:p.type, b64:abToB64(p.data)}));
+  const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+  const ok = await saveFile(`energie-sicherung-${dkey(new Date())}.json`, blob);
+  if (ok) { S.set.lastBackup = Date.now(); await saveSettings(); render(); toast('Sicherung erstellt'); }
+}
+function pickFile(accept) {
+  return new Promise(res => { const inp = $('#fileAny'); inp.value = ''; inp.accept = accept; inp.onchange = () => res(inp.files[0] || null); inp.click(); });
+}
+async function restore() {
+  const f = await pickFile('.json,application/json'); if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); } catch (e) { alert('Die Datei ist keine gültige Sicherung.'); return; }
+  if (data.app !== 'energiemanagement' || !Array.isArray(data.readings)) { alert('Die Datei ist keine Sicherung dieser App.'); return; }
+  if (!confirm(`Sicherung vom ${fmtD(Date.parse(data.exported))} mit ${data.readings.length} Ablesungen wiederherstellen?\n\nAlle aktuellen Daten auf diesem Gerät werden dabei ersetzt.`)) return;
+  for (const s of ['readings', 'tariffs', 'swaps']) await DB.clear(s);
+  if (data.photos) { await DB.clear('photos'); await DB.putMany('photos', data.photos.map(p => ({id:p.id, type:p.type, data:b64ToAb(p.b64)}))); }
+  await DB.putMany('readings', data.readings); await DB.putMany('tariffs', data.tariffs || []); await DB.putMany('swaps', data.swaps || []);
+  S.readings = data.readings; S.tariffs = data.tariffs || []; S.swaps = data.swaps || [];
+  S.set = {...S.set, ...(data.settings || {})}; await saveSettings();
+  invalidate(); render(); toast('Sicherung wiederhergestellt');
+}
+const CSV_NAMES = {imp:'Bezug', exp:'Einspeisung', pv:'PV', hp:'WP'};
+function csvExport() {
+  const rows = ['Datum;Uhrzeit;Zählwerk;Stand;Quelle'];
+  for (const r of [...S.readings].sort((a, b) => a.ts - b.ts)) {
+    const d = new Date(r.ts);
+    rows.push(`${fmtD(r.ts)};${tkey(d)};${CSV_NAMES[r.reg]};${fmt(r.value, REG[r.reg].dec).replace(/\./g, '')};${{manual:'manuell', photo:'Foto', import:'Import'}[r.source] || ''}`);
+  }
+  saveFile(`energie-ablesungen-${dkey(new Date())}.csv`, new Blob(['﻿' + rows.join('\r\n')], {type:'text/csv'}));
+}
+function csvTemplate() {
+  const t = 'Datum;Uhrzeit;WP;PV;Bezug;Einspeisung\r\n01.03.2025;;12345,6;1234,567;23456,789;3456,789\r\n02.03.2025;18:30;12352,1;;23460,120;\r\n';
+  saveFile('vorlage-papierwerte.csv', new Blob(['﻿' + t], {type:'text/csv'}));
+}
+function tokenReg(s) {
+  s = String(s || '').trim().toLowerCase().replace(/ä/g, 'ae');
+  if (!s) return null;
+  if (/^(pv|8\.2\.1|erzeugung|pv-erzeugung|ertrag)$/.test(s)) return 'pv';
+  if (/^(bezug|1\.8\.1|netzbezug)$/.test(s)) return 'imp';
+  if (/^(einspeisung|2\.8\.1|ueberschuss)$/.test(s)) return 'exp';
+  if (/^(wp|waermepumpe)$/.test(s)) return 'hp';
+  for (const R of REGS) if (S.set.meters[R.meter] && s === S.set.meters[R.meter].toLowerCase() && R.meter !== 'grid') return R.id;
+  return null;
+}
+function parseDateStr(s) {
+  s = String(s || '').trim(); let m;
+  if ((m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/))) { let y = +m[3]; if (y < 100) y += 2000; return [y, +m[2], +m[1]]; }
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return [+m[1], +m[2], +m[3]];
+  return null;
+}
+function parseCSV(text) {
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return {items:[], errors:['Datei ist leer.']};
+  const delim = lines[0].includes('\t') ? '\t' : (lines[0].includes(';') ? ';' : ',');
+  const split = l => l.split(delim).map(c => c.trim().replace(/^"|"$/g, ''));
+  const head = split(lines[0]).map(c => c.toLowerCase());
+  const items = [], errors = [];
+  let start = 0, layout;
+  const regCols = head.map(tokenReg);
+  if (head[0].startsWith('datum')) {
+    start = 1;
+    if (regCols.filter(Boolean).length) layout = 'wide';
+    else layout = 'long';
+  } else layout = 'long';
+  const timeCol = head.findIndex(c => c.startsWith('uhrzeit') || c === 'zeit');
+  for (let i = start; i < lines.length; i++) {
+    const c = split(lines[i]), ln = i + 1;
+    const dt = parseDateStr(c[0]);
+    if (!dt) { errors.push(`Zeile ${ln}: Datum „${c[0]}“ nicht erkannt`); continue; }
+    const tStr = layout === 'wide' ? (timeCol >= 0 ? c[timeCol] : '') : (c[1] || '');
+    const tm = (tStr || '12:00').match(/^(\d{1,2})[:.](\d{2})$/);
+    if (!tm) { errors.push(`Zeile ${ln}: Uhrzeit „${tStr}“ nicht erkannt`); continue; }
+    const ts = new Date(dt[0], dt[1] - 1, dt[2], +tm[1], +tm[2]).getTime();
+    if (isNaN(ts)) { errors.push(`Zeile ${ln}: ungültiges Datum`); continue; }
+    if (layout === 'wide') {
+      regCols.forEach((reg, j) => {
+        if (!reg || !c[j]) return;
+        const v = parseNum(c[j]);
+        if (v == null) errors.push(`Zeile ${ln}: Wert „${c[j]}“ (${REG[reg].name}) nicht erkannt`);
+        else items.push({reg, ts, value:+v.toFixed(REG[reg].dec)});
+      });
+    } else {
+      const reg = tokenReg(c[2]), v = parseNum(c[3]);
+      if (!reg) { errors.push(`Zeile ${ln}: Zählwerk „${c[2] || ''}“ unbekannt (PV, Bezug, Einspeisung, WP)`); continue; }
+      if (v == null) { errors.push(`Zeile ${ln}: Wert „${c[3] || ''}“ nicht erkannt`); continue; }
+      items.push({reg, ts, value:+v.toFixed(REG[reg].dec)});
+    }
+  }
+  return {items, errors};
+}
+let IMPORT = null;
+async function csvImport() {
+  const f = await pickFile('.csv,.txt,text/csv,text/plain'); if (!f) return;
+  const {items, errors} = parseCSV(await f.text());
+  const fresh = items.filter(it => !S.readings.some(r => r.reg === it.reg && Math.abs(r.ts - it.ts) < 60e3 && Math.abs(r.value - it.value) < 1e-6));
+  IMPORT = fresh;
+  const by = REGS.map(R => `${R.name}: ${fresh.filter(i => i.reg === R.id).length}`).join(' · ');
+  const body = `<div class="card" style="margin-top:12px"><p><b>${fresh.length} neue Werte</b> erkannt${items.length - fresh.length ? ` (${items.length - fresh.length} bereits vorhanden)` : ''}.</p><p class="small muted">${by}</p></div>
+    ${errors.length ? `<div class="warnbox"><p><b>${errors.length} Zeilen übersprungen:</b></p>${errors.slice(0, 12).map(e => `<p>${esc(e)}</p>`).join('')}${errors.length > 12 ? '<p>…</p>' : ''}</div>` : ''}
+    ${fresh.length ? `<button class="btn primary block" data-act="importGo">${fresh.length} Werte importieren</button>` : ''}
+    <p class="small muted" style="margin-top:14px">Erlaubt: Spalten <b>Datum;Uhrzeit;WP;PV;Bezug;Einspeisung</b> (eine Zeile pro Ablesetag) oder <b>Datum;Uhrzeit;Zählwerk;Stand</b>. Ohne Uhrzeit wird 12:00 Uhr angenommen. Dezimaltrennzeichen: Komma.</p>`;
+  openSheet('CSV-Import', body);
+}
+async function importGo() {
+  const recs = IMPORT.map(it => ({id:uid(), reg:it.reg, ts:it.ts, value:it.value, source:'import', photoId:null, created:Date.now()}));
+  await DB.putMany('readings', recs);
+  S.readings.push(...recs); IMPORT = null;
+  invalidate(); closeSheet(); render(); toast(`${recs.length} Werte importiert`);
+}
+
+/* ================= Steuerung ================= */
+const TITLES = {read:'Ablesen', stats:'Auswertung', settings:'Einstellungen'};
+function render() {
+  $('#title').textContent = TITLES[S.tab];
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  if (S.tab === 'read') renderRead(); else if (S.tab === 'stats') renderStats(); else renderSettings();
+}
+const ACT = {
+  tab: b => { if ($('#sheet').classList.contains('on')) closeSheet(); S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); },
+  cam: b => Cam.open(b.dataset.reg),
+  manual: b => openEntry({reg:b.dataset.reg, source:'manual'}),
+  edit: b => { const r = S.readings.find(x => x.id === b.dataset.id); if (r) openEntry({reg:r.reg, source:r.source, reading:r}); },
+  showAll: () => { S.showAll = !S.showAll; render(); },
+  hideInstall: async () => { S.set.hideInstall = true; await saveSettings(); render(); },
+  closeSheet: () => { CTX = null; closeSheet(); },
+  saveEntry: () => saveEntry().catch(e => alert('Speichern fehlgeschlagen: ' + e.message)),
+  delEntry: () => delEntry(),
+  retake: () => { const reg = CTX.reg; CTX = null; closeSheet(); Cam.open(reg); },
+  camClose: () => Cam.close(),
+  camShot: () => Cam.shot(),
+  camTorch: () => Cam.toggleTorch(),
+  camZoom: () => Cam.nextZoom(),
+  stMode: b => { S.st.mode = b.dataset.mode; if (b.dataset.mode === 'day' && S.st.date > statsDefaultDate()) S.st.date = statsDefaultDate(); renderStats(); },
+  stPrev: () => shiftPeriod(-1),
+  stNext: () => shiftPeriod(1),
+  stChart: b => { S.st.chart = b.dataset.chart; renderStats(); },
+  drill: b => { const bar = $('#chart')._bars[+b.dataset.i]; S.st.mode = bar.drill.mode; S.st.date = bar.drill.date; renderStats(); window.scrollTo(0, 0); },
+  tariffAdd: b => openTariff(b.dataset.kind),
+  tariffEdit: b => { const t = S.tariffs.find(x => x.id === b.dataset.id); if (t) openTariff(t.kind, t); },
+  tariffSave: b => saveTariff(b.dataset.kind, b.dataset.id),
+  tariffDel: async b => { if (!confirm('Diesen Tarif löschen?')) return; await DB.del('tariffs', b.dataset.id); S.tariffs = S.tariffs.filter(t => t.id !== b.dataset.id); invalidate(); closeSheet(); render(); },
+  swapAdd: () => openSwap(),
+  swapSave: () => saveSwap(),
+  swapDel: async b => { if (!confirm('Diesen Zählerwechsel löschen?')) return; await DB.del('swaps', b.dataset.id); S.swaps = S.swaps.filter(s => s.id !== b.dataset.id); invalidate(); render(); },
+  backup: () => backup(),
+  restore: () => restore(),
+  csvExport: () => csvExport(),
+  csvTemplate: () => csvTemplate(),
+  csvImport: () => csvImport(),
+  importGo: () => importGo(),
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) { const t = document.querySelector('.tip'); if (t && !e.target.closest('.tip')) t.remove(); return; }
+  if (b.disabled) return;
+  const f = ACT[b.dataset.act]; if (f) f(b, e);
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#sheet').classList.contains('on') && S.tab === 'read') render(); });
+let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (S.tab === 'stats' && !$('#sheet').classList.contains('on')) renderStats(); }, 200); });
+
+(async function init() {
+  try {
+    await DB.open();
+    const [readings, tariffs, swaps, kv] = await Promise.all([DB.all('readings'), DB.all('tariffs'), DB.all('swaps'), DB.get('kv', 'settings')]);
+    S.readings = readings; S.tariffs = tariffs; S.swaps = swaps;
+    if (kv) S.set = {...S.set, ...kv.value, meters:{...S.set.meters, ...(kv.value.meters || {})}};
+  } catch (e) {
+    $('#main').innerHTML = `<div class="card">Der Speicher konnte nicht geöffnet werden (${esc(e.message)}). Im privaten Surfmodus ist das nicht möglich.</div>`;
+    return;
+  }
+  render();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
