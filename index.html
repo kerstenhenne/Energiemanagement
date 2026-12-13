@@ -17,13 +17,13 @@
   color-scheme: light dark;
   --bg:#f2f2f7; --card:#ffffff; --ink:#191919; --ink2:#666666; --line:#e7e7e7; --axis:#c2c2c2;
   --accent:#1b64be; --accent-ink:#ffffff; --ok:#006c10; --warn-bg:#fff4d6; --warn-ink:#6b4200; --danger:#c62828;
-  --c-self:#f2a600; --c-exp:#00b894; --c-imp:#257de0; --c-hp:#f47230;
+  --c-self:#f2a600; --c-exp:#00b894; --c-imp:#257de0; --c-hp:#f47230; --c-wat:#6a4ce2;
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#0b0b0b; --card:#191919; --ink:#efefef; --ink2:#9c9c9c; --line:#303030; --axis:#474747;
     --accent:#519ced; --accent-ink:#0b0b0b; --ok:#53c556; --warn-bg:#3a2c05; --warn-ink:#ffd27a; --danger:#ff6b6b;
-    --c-self:#d28e05; --c-exp:#00a888; --c-imp:#338ced; --c-hp:#e76624;
+    --c-self:#d28e05; --c-exp:#00a888; --c-imp:#338ced; --c-hp:#e76624; --c-wat:#9887ef;
   }
 }
 *{box-sizing:border-box}
@@ -205,7 +205,7 @@ th{color:var(--ink2);font-weight:600}
 <script>
 'use strict';
 /* ================= Grundlagen ================= */
-const VERSION = '1.0';
+const VERSION = '1.1';
 const DAY = 864e5;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -214,6 +214,9 @@ const NFC = {};
 const nf = d => NFC[d] || (NFC[d] = new Intl.NumberFormat('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d}));
 const fmt = (v, d = 1) => (v == null || !isFinite(v)) ? '–' : nf(d).format(v);
 const fmtKwh = v => v == null ? '–' : fmt(v, Math.abs(v) >= 1000 ? 0 : 1);
+const fmtM3 = v => v == null ? '–' : fmt(v, Math.abs(v) >= 100 ? 1 : 2);
+const fmtU = (v, u) => u === 'm³' ? fmtM3(v) : fmtKwh(v);
+const unitOf = id => REG[id].unit || 'kWh';
 const fmtEur = v => v == null ? '–' : fmt(v, 2) + ' €';
 const fmtPct = v => v == null || !isFinite(v) ? '–' : fmt(v * 100, 0) + ' %';
 const pad = n => String(n).padStart(2, '0');
@@ -256,24 +259,30 @@ const REGS = [
   {id:'exp', meter:'grid', name:'Einspeisung', obis:'2.8.1', dec:3, kind:'lcd',    hint:'Warte, bis 2.8.1 im Display steht'},
   {id:'pv',  meter:'pv',   name:'PV-Erzeugung',obis:'8.2.1', dec:3, kind:'lcd',    hint:'Zählwerk 8.2.1 (Gesamtertrag)'},
   {id:'hp',  meter:'hp',   name:'Wärmepumpe',  obis:'',      dec:1, kind:'roller', hint:'Rollenzählwerk, alle Rollen inkl. Nachkommastelle'},
+  {id:'wat', meter:'water',name:'Wasser',      obis:'',      dec:3, kind:'roller', unit:'m³', hint:'Schwarze und rote Rollen (m³ und Liter), Zeiger-Rädchen weglassen'},
 ];
+const REGIDX = Object.fromEntries(REGS.map((r, i) => [r.id, i]));
 const REG = Object.fromEntries(REGS.map(r => [r.id, r]));
-const METERS = {grid:'Zweirichtungszähler (Bezug/Einspeisung)', pv:'PV-Erzeugungszähler', hp:'Wärmepumpenzähler'};
+const METERS = {grid:'Zweirichtungszähler (Bezug/Einspeisung)', pv:'PV-Erzeugungszähler', hp:'Wärmepumpenzähler', water:'Wasserzähler'};
 const TKINDS = {
   house:{name:'Haushaltsstrom (Bezug)', work:'Arbeitspreis', base:true},
   hp:   {name:'Wärmepumpenstrom', work:'Arbeitspreis', base:true},
   feed: {name:'Einspeisevergütung', work:'Vergütung', base:false},
+  water:{name:'Wasser (inkl. Abwasser)', work:'Preis je m³', base:true, unit:'€/m³', div:1},
 };
+const tUnit = K => K.unit || 'ct/kWh';
 const SERIES = {
   self:{name:'Eigenverbrauch', color:'var(--c-self)'},
   exp: {name:'Einspeisung',    color:'var(--c-exp)'},
   imp: {name:'Netzbezug',      color:'var(--c-imp)'},
   hp:  {name:'Wärmepumpe',     color:'var(--c-hp)'},
+  wat: {name:'Wasser',         color:'var(--c-wat)'},
 };
 const CHARTS = {
-  pv:   {label:'PV-Strom',   segs:['self','exp']},
-  house:{label:'Hausstrom',  segs:['self','imp']},
+  pv:   {label:'PV', segs:['self','exp']},
+  house:{label:'Haus',  segs:['self','imp']},
   hp:   {label:'Wärmepumpe', segs:['hp']},
+  wat:  {label:'Wasser',     segs:['wat'], unit:'m³', est:'estW', estDays:'estWDays'},
 };
 
 /* ================= Speicher (IndexedDB) ================= */
@@ -310,7 +319,7 @@ const DB = {
 
 const S = {
   readings: [], tariffs: [], swaps: [],
-  set: {kwp: 10.26, meters: {grid:'', pv:'', hp:''}, lastBackup: null, hideInstall: false},
+  set: {kwp: 10.26, meters: {grid:'', pv:'', hp:'', water:''}, lastBackup: null, hideInstall: false},
   tab: 'read', showAll: false,
   st: {mode:'day', date: null, chart:'pv'},
 };
@@ -353,16 +362,17 @@ function dayCalc(y, m, d) {
   const t0 = dayStart(y, m, d), t1 = dayStart(y, m, d + 1);
   const key = dkey(new Date(t0));
   if (DAYC.has(key)) return DAYC.get(key);
-  const o = {key, est:false, label:d};
+  const o = {key, est:false, estW:false, label:d};
   for (const R of REGS) {
     const a = at(ser(R.id), t0), b = at(ser(R.id), t1);
-    if (a && b) { o[R.id] = Math.max(0, b.v - a.v); if (a.gap > 2 * DAY || b.gap > 2 * DAY) o.est = true; }
+    if (a && b) { o[R.id] = Math.max(0, b.v - a.v); if (a.gap > 2 * DAY || b.gap > 2 * DAY) o[R.id === 'wat' ? 'estW' : 'est'] = true; }
     else o[R.id] = null;
   }
   o.self = (o.pv != null && o.exp != null) ? Math.max(0, o.pv - o.exp) : null;
   o.house = (o.imp != null && o.self != null) ? o.imp + o.self : null;
   const dim = daysInMonth(y, m);
-  const th = tariffAt('house', key), tw = tariffAt('hp', key), tf = tariffAt('feed', key);
+  const th = tariffAt('house', key), tw = tariffAt('hp', key), tf = tariffAt('feed', key), tq = tariffAt('water', key);
+  o.costWat = (o.wat != null && tq) ? o.wat * tq.work + (tq.base || 0) / dim : null;
   o.costHouse = (o.imp != null && th) ? o.imp * th.work / 100 + (th.base || 0) / dim : null;
   o.costHp = (o.hp != null && tw) ? o.hp * tw.work / 100 + (tw.base || 0) / dim : null;
   o.revenue = (o.exp != null && tf) ? o.exp * tf.work / 100 : null;
@@ -371,14 +381,15 @@ function dayCalc(y, m, d) {
   DAYC.set(key, o);
   return o;
 }
-const SUMK = ['pv','exp','imp','hp','self','house','costHouse','costHp','revenue','savings'];
+const SUMK = ['pv','exp','imp','hp','self','house','costHouse','costHp','revenue','savings','wat','costWat'];
 function agg(days) {
-  const o = {days:0, est:false, estDays:0, selfH:null, pvS:null};
+  const o = {days:0, est:false, estDays:0, estW:false, estWDays:0, watDays:0, selfH:null, pvS:null};
   SUMK.forEach(k => o[k] = null);
   const add = (k, v) => { o[k] = (o[k] || 0) + v; };
   for (const d of days) {
     if (!d.has) continue;
     o.days++; if (d.est) { o.est = true; o.estDays++; }
+    if (d.wat != null) { o.watDays++; if (d.estW) { o.estW = true; o.estWDays++; } }
     for (const k of SUMK) if (d[k] != null) add(k, d[k]);
     if (d.house != null) add('selfH', d.self);
     if (d.self != null) add('pvS', d.pv);
@@ -391,7 +402,7 @@ function agg(days) {
 function monthDays(y, m) { const n = daysInMonth(y, m), a = []; for (let d = 1; d <= n; d++) a.push(dayCalc(y, m, d)); return a; }
 
 /* ================= Plausibilität ================= */
-function maxPerDay(regId) { return (regId === 'pv' || regId === 'exp') ? Math.max(20, S.set.kwp * 8) : (regId === 'imp' ? 150 : 200); }
+function maxPerDay(regId) { return (regId === 'pv' || regId === 'exp') ? Math.max(20, S.set.kwp * 8) : (regId === 'imp' ? 150 : regId === 'wat' ? 5 : 200); }
 // letzter Bezugspunkt vor ts: Ablesung oder Zählerwechsel (Anfangsstand neu)
 function lastRef(regId, ts, exceptId) {
   let best = null;
@@ -412,7 +423,7 @@ function plaus(regId, v, ts, exceptId) {
     if (v < p.value - 1e-6) out.push(`Der Wert ist kleiner als der vorherige Stand (${fmt(p.value, R.dec)} am ${fmtDT(p.ts)}).`);
     else {
       const days = Math.max(1, (ts - p.ts) / DAY), inc = v - p.value;
-      if (inc > maxPerDay(regId) * days) out.push(`Ungewöhnlich hoher Anstieg: +${fmt(inc, 1)} kWh seit ${fmtDT(p.ts)}.`);
+      if (inc > maxPerDay(regId) * days) out.push(`Ungewöhnlich hoher Anstieg: +${fmt(inc, regId === 'wat' ? 3 : 1)} ${unitOf(regId)} seit ${fmtDT(p.ts)}.`);
     }
   }
   if (n && v > n.value + 1e-6) out.push(`Der Wert ist größer als der spätere Stand (${fmt(n.value, R.dec)} am ${fmtDT(n.ts)}).`);
@@ -458,7 +469,8 @@ function renderRead() {
       <div><div class="k">PV-Erzeugung</div><div class="v">${fmtKwh(yd.pv)} kWh</div></div>
       <div><div class="k">Eigenverbrauch</div><div class="v">${fmtKwh(yd.self)} kWh</div></div>
       <div><div class="k">Netzbezug</div><div class="v">${fmtKwh(yd.imp)} kWh</div></div>
-      <div><div class="k">Wärmepumpe</div><div class="v">${fmtKwh(yd.hp)} kWh</div></div></div></div>`;
+      <div><div class="k">Wärmepumpe</div><div class="v">${fmtKwh(yd.hp)} kWh</div></div>
+      ${yd.wat != null ? `<div><div class="k">Wasser</div><div class="v">${fmt(yd.wat * 1000, 0)} Liter</div></div>` : ''}</div></div>`;
   }
   for (const R of REGS) {
     const lr = lastReading(R.id);
@@ -466,7 +478,7 @@ function renderRead() {
     h += `<div class="card tile">
       <div class="top"><span class="name">${R.name}</span>${done ? '<span class="done">✓ heute erfasst</span>' : '<span class="open">offen</span>'}</div>
       <div class="meta">${esc(meterLabel(R))}</div>
-      <div class="val">${lr ? fmt(lr.value, R.dec) : '—'} <small>kWh</small></div>
+      <div class="val">${lr ? fmt(lr.value, R.dec) : '—'} <small>${unitOf(R.id)}</small></div>
       <div class="when">${lr ? 'zuletzt ' + rel(lr.ts) : 'noch keine Ablesung'}</div>
       <div class="acts">
         <button class="btn primary" data-act="cam" data-reg="${R.id}">${icoCam} Foto</button>
@@ -474,10 +486,13 @@ function renderRead() {
       </div></div>`;
   }
   h += `<h2>Letzte Ablesungen</h2>`;
-  const list = [...S.readings].sort((a, b) => b.ts - a.ts);
+  const DK = new Map(S.readings.map(r => [r.id, dkey(new Date(r.ts))]));
+  const list = [...S.readings].sort((a, b) => DK.get(b.id).localeCompare(DK.get(a.id)) || REGIDX[a.reg] - REGIDX[b.reg] || a.ts - b.ts);
   if (!list.length) h += `<div class="list"><div class="empty">Noch keine Ablesungen.</div></div>`;
   else {
-    const show = S.showAll ? list : list.slice(0, 16);
+    let cut = Math.min(list.length, 16);   // nur ganze Tage zeigen
+    while (cut < list.length && DK.get(list[cut].id) === DK.get(list[cut - 1].id)) cut++;
+    const show = S.showAll ? list : list.slice(0, cut);
     let lastDay = '', rows = '';
     for (const r of show) {
       const d = new Date(r.ts), k = dkey(d);
@@ -486,7 +501,7 @@ function renderRead() {
       rows += `<button class="row" data-act="edit" data-id="${r.id}"><span class="t">${tkey(d)}</span><span class="n">${R.name}</span><span class="v">${fmt(r.value, R.dec)}</span><span class="s">${r.source === 'photo' ? icoCam : r.source === 'import' ? icoImp : icoPen}</span></button>`;
     }
     h += `<div class="list">${rows}</div>`;
-    if (list.length > 16) h += `<button class="btn link block" data-act="showAll">${S.showAll ? 'Weniger anzeigen' : `Alle ${list.length} anzeigen`}</button>`;
+    if (list.length > cut) h += `<button class="btn link block" data-act="showAll">${S.showAll ? 'Weniger anzeigen' : `Alle ${list.length} anzeigen`}</button>`;
   }
   $('#main').innerHTML = h;
 }
@@ -505,7 +520,7 @@ function openEntry(opts) {
     <p class="muted small" style="margin-top:10px">${esc(meterLabel(R))}</p>
     ${photoHtml}
     <label class="l" for="eVal">Zählerstand</label>
-    <div class="unit"><input id="eVal" class="big" inputmode="decimal" autocomplete="off" placeholder="${fmt(0, R.dec)}" value="${r ? fmt(r.value, R.dec).replace(/\./g, '') : ''}"><span>kWh</span></div>
+    <div class="unit"><input id="eVal" class="big" inputmode="decimal" autocomplete="off" placeholder="${fmt(0, R.dec)}" value="${r ? fmt(r.value, R.dec).replace(/\./g, '') : ''}"><span>${unitOf(R.id)}</span></div>
     <div class="ocr" id="eOcr">${opts.photo ? 'Ziffern werden erkannt …' : `${R.dec} Nachkommastelle${R.dec > 1 ? 'n' : ''}`}</div>
     <div class="two"><div><label class="l" for="eDate">Datum</label><input type="date" id="eDate" value="${dkey(now)}"></div>
     <div><label class="l" for="eTime">Uhrzeit</label><input type="time" id="eTime" value="${tkey(now)}"></div></div>
@@ -568,7 +583,7 @@ async function saveEntry() {
   S.readings = S.readings.filter(x => x.id !== rec.id).concat(rec);
   invalidate();
   CTX = null; closeSheet(); render();
-  toast(`${R.name}: ${fmt(val, R.dec)} kWh gespeichert`);
+  toast(`${R.name}: ${fmt(val, R.dec)} ${unitOf(R.id)} gespeichert`);
 }
 async function delEntry() {
   const r = CTX.reading;
@@ -882,7 +897,7 @@ function renderStats() {
     bars = [];
     for (let mm = 0; mm < 12; mm++) {
       const days = monthDays(y, mm); all.push(...days);
-      const a = agg(days); a.has = a.days > 0; a.est = a.estDays > a.days * 0.25;
+      const a = agg(days); a.has = a.days > 0; a.est = a.estDays > a.days * 0.25; a.estW = a.estWDays > a.watDays * 0.25;
       bars.push({o:a, label:MSHORT[mm], full:`${MONTHS[mm]} ${y}`, drill:{mode:'month', date:new Date(y, mm, 1)}});
     }
     sum = agg(all);
@@ -906,10 +921,11 @@ function renderStats() {
     ${kpi('Netzbezug', fmtKwh(sum.imp), 'kWh', SERIES.imp.color)}
     ${kpi('Hausverbrauch', fmtKwh(sum.house), 'kWh')}
     ${kpi('Wärmepumpe', fmtKwh(sum.hp), 'kWh', SERIES.hp.color)}</div>`;
+  const C0 = CHARTS[chart], U = C0.unit || 'kWh', EST = C0.est || 'est', ESTD = C0.estDays || 'estDays';
   // Diagramm
   const C = CHARTS[chart];
   h += `<div class="card"><div class="chips" role="group">${Object.entries(CHARTS).map(([k, c]) => `<button data-act="stChart" data-chart="${k}" aria-pressed="${k === chart}">${c.label}</button>`).join('')}</div>
-    <div class="legend">${C.segs.length > 1 ? C.segs.map(s => `<span><i class="sw" style="background:${SERIES[s].color}"></i>${SERIES[s].name}</span>`).join('') : ''}${bars.some(b => b.o.est) ? '<span class="est">blass = geschätzt</span>' : ''}</div>
+    <div class="legend">${C.segs.length > 1 ? C.segs.map(s => `<span><i class="sw" style="background:${SERIES[s].color}"></i>${SERIES[s].name}</span>`).join('') : ''}${bars.some(b => b.o[EST]) ? '<span class="est">blass = geschätzt</span>' : ''}</div>
     <div class="chartwrap" id="chart"></div>
     <details class="tbl"><summary>Als Tabelle anzeigen</summary>${chartTable(bars, C)}</details></div>`;
   // Kennzahlen + Geld
@@ -927,19 +943,26 @@ function renderStats() {
     ${kpi('Einspeisevergütung', fmtEur(sum.revenue), '')}
     ${kpi('Ersparnis durch Eigenverbrauch', fmtEur(sum.savings), '')}</div>
     <p class="small muted" style="margin:-4px 2px 8px">Kosten inkl. anteiligem Grundpreis. Ersparnis = Eigenverbrauch × Arbeitspreis Haushaltsstrom.</p>`;
+  if (S.readings.some(r => r.reg === 'wat'))
+    h += `<h3>Wasser</h3><div class="kpis">
+    ${kpi('Verbrauch', fmtM3(sum.wat), 'm³', SERIES.wat.color)}
+    ${kpi('Ø pro Tag', sum.watDays ? fmt(sum.wat / sum.watDays * 1000, 0) : '–', 'Liter')}
+    ${kpi('Kosten Wasser', fmtEur(sum.costWat), '', null, true)}</div>
+    ${sum.estW ? '<p class="small muted" style="margin:-4px 2px 8px">Enthält geschätzte Wasserwerte (Ablesungen mehr als 2 Tage auseinander).</p>' : ''}`;
   $('#main').innerHTML = h;
-  drawChart($('#chart'), bars, C, mode);
+  drawChart($('#chart'), bars, C, mode, U, EST, ESTD);
 }
 function chartTable(bars, C) {
   const cols = C.segs;
   let t = `<table><thead><tr><th>${S.st.mode === 'year' ? 'Monat' : 'Tag'}</th>${cols.map(c => `<th>${SERIES[c].name}</th>`).join('')}${cols.length > 1 ? '<th>Summe</th>' : ''}</tr></thead><tbody>`;
+  const U = C.unit || 'kWh', EST = C.est || 'est';
   for (const b of bars) {
-    if (!b.o.has) continue;
     const vals = cols.map(c => b.o[c]);
+    if (vals.every(v => v == null)) continue;
     const tot = vals.every(v => v == null) ? null : vals.reduce((s, v) => s + (v || 0), 0);
-    t += `<tr${b.o.est ? ' class="est"' : ''}><td>${esc(b.full)}</td>${vals.map(v => `<td>${fmtKwh(v)}</td>`).join('')}${cols.length > 1 ? `<td>${fmtKwh(tot)}</td>` : ''}</tr>`;
+    t += `<tr${b.o[EST] ? ' class="est"' : ''}><td>${esc(b.full)}</td>${vals.map(v => `<td>${fmtU(v, U)}</td>`).join('')}${cols.length > 1 ? `<td>${fmtU(tot, U)}</td>` : ''}</tr>`;
   }
-  return t + '</tbody></table><p class="small muted">Alle Werte in kWh.</p>';
+  return t + `</tbody></table><p class="small muted">Alle Werte in ${U}.</p>`;
 }
 function niceTicks(max) {
   if (!(max > 0)) return {top:1, step:0.25};
@@ -951,7 +974,7 @@ function barPath(x, y, w, h, r) {
   r = Math.min(r, w / 2, h);
   return `M${x},${y + h}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h}Z`;
 }
-function drawChart(el, bars, C, mode) {
+function drawChart(el, bars, C, mode, U = 'kWh', EST = 'est', ESTD = 'estDays') {
   const W = el.clientWidth || 340, H = 232, pl = 38, pr = 6, pt = 24, pb = 26;
   const tot = b => C.segs.reduce((s, k) => s + (b.o[k] || 0), 0);
   const {top, step} = niceTicks(Math.max(0, ...bars.map(tot)));
@@ -961,9 +984,9 @@ function drawChart(el, bars, C, mode) {
   for (let v = 0; v <= top + 1e-9; v += step) {
     const yy = Y(v).toFixed(1);
     s += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="${v === 0 ? 'var(--axis)' : 'var(--line)'}" stroke-width="1"/>`;
-    s += `<text x="${pl - 6}" y="${yy}" text-anchor="end" dominant-baseline="middle">${fmt(v, step < 1 ? 1 : 0)}</text>`;
+    s += `<text x="${pl - 6}" y="${yy}" text-anchor="end" dominant-baseline="middle">${fmt(v, step >= 1 ? 0 : Math.abs(step * 10 - Math.round(step * 10)) < 1e-9 ? 1 : 2)}</text>`;
   }
-  s += `<text x="0" y="9" text-anchor="start">kWh</text>`;
+  s += `<text x="0" y="9" text-anchor="start">${U}</text>`;
   bars.forEach((b, i) => {
     const cx = pl + band * (i + 0.5), x = cx - bw / 2;
     let acc = 0, segs = '';
@@ -975,7 +998,7 @@ function drawChart(el, bars, C, mode) {
       const isTop = j === present.length - 1;
       segs += isTop ? `<path d="${barPath(x, y1, bw, hgt, 4)}" fill="${SERIES[k].color}"/>` : `<rect x="${x}" y="${y1}" width="${bw}" height="${hgt}" fill="${SERIES[k].color}"/>`;
     });
-    if (segs) s += `<g opacity="${b.o.est ? 0.4 : 1}">${segs}</g>`;
+    if (segs) s += `<g opacity="${b.o[EST] ? 0.4 : 1}">${segs}</g>`;
     const showLabel = mode === 'year' || b.label === 1 || b.label % 5 === 0 || b.sel;
     if (showLabel && !(mode !== 'year' && b.label === 30 && bars.length === 31 && !b.sel) && !(b.label === 25 && b.sel === false && bars.some(x => x.sel && Math.abs(x.label - 25) <= 1)))
       s += `<text x="${cx}" y="${H - 8}" text-anchor="middle" style="${b.sel ? 'font-weight:700;fill:var(--ink)' : ''}">${b.label}</text>`;
@@ -988,10 +1011,11 @@ function drawChart(el, bars, C, mode) {
     const b = bars[i];
     let tip = el.querySelector('.tip');
     if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; el.appendChild(tip); }
-    const rows = C.segs.map(k => `<div class="r"><span><i class="sw" style="background:${SERIES[k].color}"></i>${SERIES[k].name}</span><span>${fmtKwh(b.o[k])} kWh</span></div>`).join('');
-    const tot = C.segs.length > 1 && b.o.has ? `<div class="r"><span>Summe</span><span>${fmtKwh(tot0(b))} kWh</span></div>` : '';
+    const rows = C.segs.map(k => `<div class="r"><span><i class="sw" style="background:${SERIES[k].color}"></i>${SERIES[k].name}</span><span>${fmtU(b.o[k], U)} ${U}</span></div>`).join('');
+    const has = C.segs.some(k => b.o[k] != null);
+    const tot = C.segs.length > 1 && has ? `<div class="r"><span>Summe</span><span>${fmtU(tot0(b), U)} ${U}</span></div>` : '';
     const drillTxt = b.drill.mode === 'month' ? 'Monat anzeigen' : 'Tag anzeigen';
-    tip.innerHTML = `<b>${esc(b.full)}${b.o.est ? ' <span class="est">(geschätzt)</span>' : b.o.estDays ? ' <span class="est">(teilw. geschätzt)</span>' : ''}</b>${b.o.has ? rows + tot : '<div class="muted">keine Daten</div>'}${b.o.has && !b.sel ? `<button class="btn primary" data-act="drill" data-i="${i}">${drillTxt}</button>` : ''}`;
+    tip.innerHTML = `<b>${esc(b.full)}${b.o[EST] ? ' <span class="est">(geschätzt)</span>' : b.o[ESTD] ? ' <span class="est">(teilw. geschätzt)</span>' : ''}</b>${has ? rows + tot : '<div class="muted">keine Daten</div>'}${has && !b.sel ? `<button class="btn primary" data-act="drill" data-i="${i}">${drillTxt}</button>` : ''}`;
     const cx = pl + band * (i + 0.5);
     const tw = tip.offsetWidth;
     tip.style.left = Math.max(0, Math.min(W - tw, cx - tw / 2)) + 'px';
@@ -1022,7 +1046,7 @@ function renderSettings() {
   for (const [kind, K] of Object.entries(TKINDS)) {
     const list = tsort.filter(t => t.kind === kind);
     h += `<div class="card"><b>${K.name}</b>`;
-    h += list.length ? list.map(t => `<button class="tariff" data-act="tariffEdit" data-id="${t.id}"><span><span class="a">ab ${fmtD(fromKey(t.from).getTime())}</span>${t.name ? `<br><span class="b">${esc(t.name)}</span>` : ''}</span><span style="text-align:right">${fmt(t.work, 2)} ct/kWh${K.base ? `<br><span class="b">${fmt(t.base || 0, 2)} €/Monat</span>` : ''}</span></button>`).join('')
+    h += list.length ? list.map(t => `<button class="tariff" data-act="tariffEdit" data-id="${t.id}"><span><span class="a">ab ${fmtD(fromKey(t.from).getTime())}</span>${t.name ? `<br><span class="b">${esc(t.name)}</span>` : ''}</span><span style="text-align:right">${fmt(t.work, 2)} ${tUnit(K)}${K.base ? `<br><span class="b">${fmt(t.base || 0, 2)} €/Monat</span>` : ''}</span></button>`).join('')
       : '<p class="small muted">Noch kein Tarif.</p>';
     h += `<button class="btn block" data-act="tariffAdd" data-kind="${kind}">+ Tarif hinzufügen</button></div>`;
   }
@@ -1057,10 +1081,10 @@ function openTariff(kind, t) {
   const K = TKINDS[kind];
   const body = `<p class="muted small" style="margin-top:10px">${K.name}</p>
     <label class="l" for="tFrom">Gültig ab</label><input type="date" id="tFrom" value="${t ? t.from : dkey(new Date())}">
-    <label class="l" for="tWork">${K.work}</label><div class="unit"><input id="tWork" inputmode="decimal" placeholder="0,00" value="${t ? fmt(t.work, 2) : ''}"><span>ct/kWh</span></div>
+    <label class="l" for="tWork">${K.work}</label><div class="unit"><input id="tWork" inputmode="decimal" placeholder="0,00" value="${t ? fmt(t.work, 2) : ''}"><span>${tUnit(K)}</span></div>
     ${K.base ? `<label class="l" for="tBase">Grundpreis</label><div class="unit"><input id="tBase" inputmode="decimal" placeholder="0,00" value="${t ? fmt(t.base || 0, 2) : ''}"><span>€/Monat</span></div>` : ''}
-    <label class="l" for="tName">Bezeichnung (optional)</label><input id="tName" placeholder="${kind === 'feed' ? 'z. B. ODR Einspeisung' : kind === 'hp' ? 'z. B. WP-Tarif' : 'z. B. TWH Haushalt'}" value="${t ? esc(t.name || '') : ''}">
-    <p class="small muted">Alle Preise brutto. Ein neuer Tarif gilt ab seinem Datum, bis ein späterer beginnt.</p>
+    <label class="l" for="tName">Bezeichnung (optional)</label><input id="tName" placeholder="${kind === 'feed' ? 'z. B. ODR Einspeisung' : kind === 'hp' ? 'z. B. WP-Tarif' : kind === 'water' ? 'z. B. Stadtwerke Wasser' : 'z. B. TWH Haushalt'}" value="${t ? esc(t.name || '') : ''}">
+    <p class="small muted">Alle Preise brutto. Ein neuer Tarif gilt ab seinem Datum, bis ein späterer beginnt.${kind === 'water' ? ' Wasser- und Abwasserpreis je m³ zusammenzählen; eine Jahresgrundgebühr durch 12 teilen.' : ''}</p>
     <div id="tWarn" class="warnbox hidden"></div>
     <button class="btn primary block" data-act="tariffSave" data-kind="${kind}" data-id="${t ? t.id : ''}">Speichern</button>
     ${t ? `<button class="btn danger block" data-act="tariffDel" data-id="${t.id}">Tarif löschen</button>` : ''}`;
@@ -1086,8 +1110,8 @@ function openSwap() {
   openSheet('Zählerwechsel', body);
   const upd = () => {
     const regs = REGS.filter(R => R.meter === $('#wMeter').value);
-    $('#wRegs').innerHTML = regs.map(R => `<label class="l">${R.name}${R.obis ? ' (' + R.obis + ')' : ''}: Endstand alter Zähler</label><div class="unit"><input data-old="${R.id}" inputmode="decimal"><span>kWh</span></div>
-      <label class="l">${R.name}: Anfangsstand neuer Zähler</label><div class="unit"><input data-new="${R.id}" inputmode="decimal" value="0"><span>kWh</span></div>`).join('');
+    $('#wRegs').innerHTML = regs.map(R => `<label class="l">${R.name}${R.obis ? ' (' + R.obis + ')' : ''}: Endstand alter Zähler</label><div class="unit"><input data-old="${R.id}" inputmode="decimal"><span>${unitOf(R.id)}</span></div>
+      <label class="l">${R.name}: Anfangsstand neuer Zähler</label><div class="unit"><input data-new="${R.id}" inputmode="decimal" value="0"><span>${unitOf(R.id)}</span></div>`).join('');
   };
   $('#wMeter').addEventListener('change', upd); upd();
 }
@@ -1145,7 +1169,7 @@ async function restore() {
   S.set = {...S.set, ...(data.settings || {})}; await saveSettings();
   invalidate(); render(); toast('Sicherung wiederhergestellt');
 }
-const CSV_NAMES = {imp:'Bezug', exp:'Einspeisung', pv:'PV', hp:'WP'};
+const CSV_NAMES = {imp:'Bezug', exp:'Einspeisung', pv:'PV', hp:'WP', wat:'Wasser'};
 function csvExport() {
   const rows = ['Datum;Uhrzeit;Zählwerk;Stand;Quelle'];
   for (const r of [...S.readings].sort((a, b) => a.ts - b.ts)) {
@@ -1155,7 +1179,7 @@ function csvExport() {
   saveFile(`energie-ablesungen-${dkey(new Date())}.csv`, new Blob(['﻿' + rows.join('\r\n')], {type:'text/csv'}));
 }
 function csvTemplate() {
-  const t = 'Datum;Uhrzeit;WP;PV;Bezug;Einspeisung\r\n01.03.2025;;12345,6;1234,567;23456,789;3456,789\r\n02.03.2025;18:30;12352,1;;23460,120;\r\n';
+  const t = 'Datum;Uhrzeit;WP;PV;Bezug;Einspeisung;Wasser\r\n01.03.2025;;12345,6;1234,567;23456,789;3456,789;1234,567\r\n02.03.2025;18:30;12352,1;;23460,120;;1234,912\r\n';
   saveFile('vorlage-papierwerte.csv', new Blob(['﻿' + t], {type:'text/csv'}));
 }
 function tokenReg(s) {
@@ -1165,6 +1189,7 @@ function tokenReg(s) {
   if (/^(bezug|1\.8\.1|netzbezug)$/.test(s)) return 'imp';
   if (/^(einspeisung|2\.8\.1|ueberschuss)$/.test(s)) return 'exp';
   if (/^(wp|waermepumpe)$/.test(s)) return 'hp';
+  if (/^(wasser|wz|wasserzaehler)$/.test(s)) return 'wat';
   for (const R of REGS) if (S.set.meters[R.meter] && s === S.set.meters[R.meter].toLowerCase() && R.meter !== 'grid') return R.id;
   return null;
 }
@@ -1207,7 +1232,7 @@ function parseCSV(text) {
       });
     } else {
       const reg = tokenReg(c[2]), v = parseNum(c[3]);
-      if (!reg) { errors.push(`Zeile ${ln}: Zählwerk „${c[2] || ''}“ unbekannt (PV, Bezug, Einspeisung, WP)`); continue; }
+      if (!reg) { errors.push(`Zeile ${ln}: Zählwerk „${c[2] || ''}“ unbekannt (PV, Bezug, Einspeisung, WP, Wasser)`); continue; }
       if (v == null) { errors.push(`Zeile ${ln}: Wert „${c[3] || ''}“ nicht erkannt`); continue; }
       items.push({reg, ts, value:+v.toFixed(REG[reg].dec)});
     }
@@ -1224,7 +1249,7 @@ async function csvImport() {
   const body = `<div class="card" style="margin-top:12px"><p><b>${fresh.length} neue Werte</b> erkannt${items.length - fresh.length ? ` (${items.length - fresh.length} bereits vorhanden)` : ''}.</p><p class="small muted">${by}</p></div>
     ${errors.length ? `<div class="warnbox"><p><b>${errors.length} Zeilen übersprungen:</b></p>${errors.slice(0, 12).map(e => `<p>${esc(e)}</p>`).join('')}${errors.length > 12 ? '<p>…</p>' : ''}</div>` : ''}
     ${fresh.length ? `<button class="btn primary block" data-act="importGo">${fresh.length} Werte importieren</button>` : ''}
-    <p class="small muted" style="margin-top:14px">Erlaubt: Spalten <b>Datum;Uhrzeit;WP;PV;Bezug;Einspeisung</b> (eine Zeile pro Ablesetag) oder <b>Datum;Uhrzeit;Zählwerk;Stand</b>. Ohne Uhrzeit wird 12:00 Uhr angenommen. Dezimaltrennzeichen: Komma.</p>`;
+    <p class="small muted" style="margin-top:14px">Erlaubt: Spalten <b>Datum;Uhrzeit;WP;PV;Bezug;Einspeisung;Wasser</b> (eine Zeile pro Ablesetag) oder <b>Datum;Uhrzeit;Zählwerk;Stand</b>. Ohne Uhrzeit wird 12:00 Uhr angenommen. Dezimaltrennzeichen: Komma.</p>`;
   openSheet('CSV-Import', body);
 }
 async function importGo() {

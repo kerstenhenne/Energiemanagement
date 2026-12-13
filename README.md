@@ -1,6 +1,6 @@
 # Energiemanagement
 
-Web-App für das iPhone (Safari): Zählerstände manuell oder per Kamera erfassen. Sie berechnet PV-Erzeugung, Eigenverbrauch, Einspeisung, Netzbezug und Wärmepumpenverbrauch pro Tag (0–24 Uhr), Monat und Jahr, dazu die Kosten nach den eingetragenen Tarifen.
+Web-App für das iPhone (Safari): Zählerstände manuell oder per Kamera erfassen. Sie berechnet PV-Erzeugung, Eigenverbrauch, Einspeisung, Netzbezug, Wärmepumpenverbrauch und Wasserverbrauch pro Tag (0–24 Uhr), Monat und Jahr, dazu die Kosten nach den eingetragenen Tarifen.
 
 Die Messwerte bleiben **nur auf dem iPhone** (Browser-Speicher). In diesem Repository liegt nur der Programmcode.
 
@@ -25,7 +25,7 @@ Die Messwerte bleiben **nur auf dem iPhone** (Browser-Speicher). In diesem Repos
 
 1. Die Adresse in **Safari** öffnen.
 2. **Teilen › Zum Home-Bildschirm**. Die App danach immer über das Symbol starten: Nur dort sind die Daten dauerhaft gespeichert.
-3. In der App unter **Einstellungen**: die Zählernummern, die Tarife (gültig ab, ct/kWh, €/Monat) und die PV-Leistung eintragen. Voreingestellt sind 10,26 kWp.
+3. In der App unter **Einstellungen**: die Zählernummern, die Tarife (gültig ab, ct/kWh bzw. beim Wasser €/m³, €/Monat) und die PV-Leistung eintragen. Voreingestellt sind 10,26 kWp.
 4. Beim ersten Foto die Kamera erlauben. Die Texterkennung lädt dann einmalig ihre Daten, danach funktioniert sie auch offline.
 
 ## Updates
@@ -41,8 +41,8 @@ Eine geänderte `index.html` wieder über **Add file › Upload files** hochlade
 Einzelne Werte trägst du über **Manuell** ein, mit frei wählbarem Datum und Uhrzeit. Für viele Werte gibt es **Einstellungen › CSV importieren** mit der Vorlage:
 
 ```
-Datum;Uhrzeit;WP;PV;Bezug;Einspeisung
-01.03.2025;;12345,6;1234,567;23456,789;3456,789
+Datum;Uhrzeit;WP;PV;Bezug;Einspeisung;Wasser
+01.03.2025;;12345,6;1234,567;23456,789;3456,789;1234,567
 ```
 
 Leere Felder sind erlaubt. Ohne Uhrzeit nimmt die App 12:00 Uhr an.
@@ -52,4 +52,5 @@ Leere Felder sind erlaubt. Ohne Uhrzeit nimmt die App 12:00 Uhr an.
 - Eigenverbrauch = PV-Erzeugung (8.2.1) − Einspeisung (2.8.1)
 - Hausverbrauch = Netzbezug (1.8.1) + Eigenverbrauch. Die Wärmepumpe läuft separat über ihren eigenen Zähler und Tarif.
 - Tageswerte: Die Zählerstände werden linear auf 0:00 Uhr umgerechnet. Tage mit Lücken über 48 h gelten als „geschätzt“.
+- Wasser (m³, 3 Nachkommastellen) wird getrennt vom Strom ausgewertet. Kosten = m³ × Preis je m³ (Wasser + Abwasser) + anteiliger Grundpreis.
 - Kosten = kWh × Arbeitspreis + anteiliger Grundpreis. Ersparnis = Eigenverbrauch × Arbeitspreis Haushaltsstrom.

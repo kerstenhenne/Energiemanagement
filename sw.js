@@ -1,7 +1,7 @@
 // Service Worker: macht die App offline nutzbar.
 // App-Dateien: erst Netz (damit Updates ankommen), sonst Cache.
 // Texterkennung vom CDN: aus dem Cache, im Hintergrund aktualisiert.
-const CACHE = 'energie-v1';
+const CACHE = 'energie-v2';
 const CDN_CACHE = 'energie-cdn-v1';
 const APP = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
